@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人脸录入 - 智能监控系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+        }
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+        }
+        .preview-container {
+            width: 100%;
+            height: 300px;
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+        .preview-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        .preview-container .placeholder {
+            color: #6c757d;
+            text-align: center;
+        }
+        .preview-container .placeholder i {
+            font-size: 4rem;
+            margin-bottom: 10px;
+        }
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        .face-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .permission-badge {
+            font-size: 0.75rem;
+        }
+        .modal-permission-btn {
+            width: 100%;
+            margin-bottom: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0"><i class="bi bi-person-badge"></i> 人脸录入</h4>
+                <small>上传照片注册授权人员</small>
+            </div>
+            <div class="card-body">
+                <!-- 上传表单 -->
+                <form id="uploadForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">人员姓名 *</label>
+                                <input type="text" class="form-control" id="personName" required placeholder="请输入姓名">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">人员ID</label>
+                                <input type="text" class="form-control" id="personId" placeholder="留空自动生成">
+                                <small class="text-muted">用于系统内部标识</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">权限级别 *</label>
+                                <select class="form-select" id="permissionLevel">
+                                    <option value="0">访客 (visitor)</option>
+                                    <option value="1" selected>员工 (staff)</option>
+                                    <option value="2">经理 (manager)</option>
+                                    <option value="3">管理员 (admin)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">人脸照片 *</label>
+                                <div class="preview-container" id="previewContainer">
+                                    <div class="placeholder" id="placeholder">
+                                        <i class="bi bi-person-bounding-box"></i>
+                                        <p>点击选择或拖拽图片到这里</p>
+                                        <small>支持 JPG, PNG 格式</small>
+                                    </div>
+                                    <img id="previewImg" style="display:none;">
+                                </div>
+                                <input type="file" class="form-control mt-2" id="imageInput" accept="image/*">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-person-plus"></i> 录入人脸
+                        </button>
+                        <a href="dashboard.html" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> 返回控制台
+                        </a>
+                    </div>
+                </form>
+                
+                <hr class="my-4">
+                
+                <!-- 已录入人脸列表 -->
+                <h5 class="mb-3"><i class="bi bi-people"></i> 已录入人员 ({total})</h5>
+                <div class="face-list">
+                    <table class="table table-hover" id="faceTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>姓名</th>
+                                <th>权限</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="faceList">
+                            <tr><td colspan="4" class="text-center text-muted">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 修改权限模态框 -->
+    <div class="modal fade" id="permissionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-shield-lock"></i> 修改权限</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="modalPersonName" class="mb-3"></p>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-outline-secondary modal-permission-btn" onclick="updatePermission(0)">
+                            <i class="bi bi-person"></i> 访客 (visitor)
+                        </button>
+                        <button type="button" class="btn btn-outline-primary modal-permission-btn" onclick="updatePermission(1)">
+                            <i class="bi bi-person-badge"></i> 员工 (staff)
+                        </button>
+                        <button type="button" class="btn btn-outline-warning modal-permission-btn" onclick="updatePermission(2)">
+                            <i class="bi bi-star"></i> 经理 (manager)
+                        </button>
+                        <button type="button" class="btn btn-outline-danger modal-permission-btn" onclick="updatePermission(3)">
+                            <i class="bi bi-shield-check"></i> 管理员 (admin)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载动画 -->
+    <div id="loading">
+        <div class="text-center text-white">
+            <div class="spinner-border" role="status"></div>
+            <p class="mt-2">处理中...</p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let base64Image = '';
+        
+        // 图片预览
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    base64Image = e.target.result;
+                    document.getElementById('previewImg').src = base64Image;
+                    document.getElementById('previewImg').style.display = 'block';
+                    document.getElementById('placeholder').style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        // 拖拽上传
+        const previewContainer = document.getElementById('previewContainer');
+        previewContainer.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.style.borderColor = '#667eea';
+        });
+        previewContainer.addEventListener('dragleave', function(e) {
+            this.style.borderColor = '#dee2e6';
+        });
+        previewContainer.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.style.borderColor = '#dee2e6';
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                document.getElementById('imageInput').files = e.dataTransfer.files;
+                const event = new Event('change');
+                document.getElementById('imageInput').dispatchEvent(event);
+            }
+        });
+        
+        // 提交表单
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            if (!base64Image) {
+                alert('请上传人脸照片');
+                return;
+            }
+            
+            const name = document.getElementById('personName').value;
+            const personId = document.getElementById('personId').value || 'person_' + Date.now();
+            const permissionLevel = parseInt(document.getElementById('permissionLevel').value);
+            
+            document.getElementById('loading').style.display = 'flex';
+            
+            try {
+                const response = await fetch('/api/v1/persons/register-face', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        person_id: personId,
+                        name: name,
+                        image: base64Image,
+                        permission_level: permissionLevel
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.code === 0) {
+                    alert('人脸录入成功！');
+                    document.getElementById('uploadForm').reset();
+                    base64Image = '';
+                    document.getElementById('previewImg').style.display = 'none';
+                    document.getElementById('placeholder').style.display = 'block';
+                    loadFaceList();
+                } else {
+                    alert('录入失败: ' + result.message);
+                }
+            } catch (error) {
+                alert('请求失败: ' + error.message);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        });
+        
+        // 加载人脸列表
+        async function loadFaceList() {
+            try {
+                const response = await fetch('/api/v1/persons/face-db');
+                const result = await response.json();
+
+                const tbody = document.getElementById('faceList');
+                if (result.code === 0 && result.data.items.length > 0) {
+                    tbody.innerHTML = result.data.items.map(item => `
+                        <tr>
+                            <td><code>${item.person_id}</code></td>
+                            <td>${item.name}</td>
+                            <td><span class="badge bg-${getPermissionColor(item.permission_level)}">${item.permission_name}</span></td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary" onclick="showPermissionModal('${item.person_id}', '${item.name}', ${item.permission_level})">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteFace('${item.person_id}')">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">暂无数据</td></tr>';
+                }
+            } catch (error) {
+                console.error('Load face list error:', error);
+            }
+        }
+
+        function getPermissionColor(level) {
+            const colors = ['secondary', 'primary', 'warning', 'danger'];
+            return colors[level] || 'secondary';
+        }
+
+        // 显示修改权限模态框
+        let currentEditPersonId = null;
+        let permissionModal = null;
+
+        function showPermissionModal(personId, name, currentLevel) {
+            currentEditPersonId = personId;
+            document.getElementById('modalPersonName').textContent = `当前修改: ${name} (${getPermissionName(currentLevel)})`;
+
+            // 高亮当前权限
+            const buttons = document.querySelectorAll('.modal-permission-btn');
+            buttons.forEach((btn, index) => {
+                if (index === currentLevel) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            if (!permissionModal) {
+                permissionModal = new bootstrap.Modal(document.getElementById('permissionModal'));
+            }
+            permissionModal.show();
+        }
+
+        function getPermissionName(level) {
+            const names = ['访客', '员工', '经理', '管理员'];
+            return names[level] || '未知';
+        }
+
+        // 更新权限
+        async function updatePermission(newLevel) {
+            if (!currentEditPersonId) return;
+
+            try {
+                const response = await fetch(`/api/v1/persons/${currentEditPersonId}/permission`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        permission_level: newLevel
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.code === 0) {
+                    alert('权限修改成功！');
+                    permissionModal.hide();
+                    loadFaceList();
+                } else {
+                    alert('修改失败: ' + result.message);
+                }
+            } catch (error) {
+                alert('请求失败: ' + error.message);
+            }
+        }
+        
+        // 删除人脸
+        async function deleteFace(personId) {
+            if (!confirm('确定要删除该人员的人脸信息吗？')) return;
+            
+            try {
+                const response = await fetch(`/api/v1/persons/${personId}/face`, {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+                
+                if (result.code === 0) {
+                    alert('删除成功');
+                    loadFaceList();
+                } else {
+                    alert('删除失败: ' + result.message);
+                }
+            } catch (error) {
+                alert('请求失败: ' + error.message);
+            }
+        }
+        
+        // 初始化
+        loadFaceList();
+    </script>
+</body>
+</html>

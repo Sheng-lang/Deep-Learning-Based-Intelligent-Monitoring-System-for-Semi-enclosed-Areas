@@ -1,0 +1,2858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能监控中心 - SmartAreaMonitor</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <style>
+        /* ===== 主题变量 ===== */
+        :root {
+            --bg-body: #0d1117;
+            --bg-card: #161b22;
+            --bg-elevated: #21262d;
+            --bg-hover: #30363d;
+            --border: #30363d;
+            --text-primary: #c9d1d9;
+            --text-secondary: #8b949e;
+            --text-bright: #fff;
+            --accent: #00d2ff;
+            --accent-green: #3fb950;
+            --accent-red: #f85149;
+            --accent-yellow: #d29922;
+            --accent-blue: #58a6ff;
+            --shadow: rgba(0,0,0,0.3);
+            --modal-backdrop: rgba(0,0,0,0.7);
+            --sidebar-width: 220px;
+            --sidebar-collapsed-width: 60px;
+        }
+        [data-theme="light"] {
+            --bg-body: #f0f2f5;
+            --bg-card: #ffffff;
+            --bg-elevated: #f6f8fa;
+            --bg-hover: #eaeef2;
+            --border: #d0d7de;
+            --text-primary: #24292f;
+            --text-secondary: #656d76;
+            --text-bright: #1f2328;
+            --shadow: rgba(0,0,0,0.1);
+            --modal-backdrop: rgba(0,0,0,0.4);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg-body); color: var(--text-primary); transition: background 0.3s, color 0.3s; }
+
+        .app-container { display: flex; height: 100vh; }
+
+        /* 侧边栏 */
+        .sidebar { width: var(--sidebar-width); background: var(--bg-card); border-right: 1px solid var(--border); display: flex; flex-direction: column; transition: width 0.3s ease; overflow: hidden; }
+        .sidebar.collapsed { width: var(--sidebar-collapsed-width); }
+        .sidebar.collapsed .nav-item span,
+        .sidebar.collapsed .logo h2 { display: none; }
+        .sidebar.collapsed .nav-item { justify-content: center; padding: 12px 0; }
+        .sidebar.collapsed .nav-item i { margin-right: 0; }
+        .sidebar.collapsed .logo { justify-content: center; padding: 0; }
+        .sidebar.collapsed .sidebar-footer { padding: 10px 6px; }
+        .sidebar.collapsed .sidebar-toggle span { display: none; }
+        .sidebar.collapsed .sidebar-toggle { padding: 10px; }
+        .logo { height: 60px; display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid var(--border); transition: padding 0.3s; }
+        .logo h2 { font-size: 18px; font-weight: 600; background: linear-gradient(90deg, #00d2ff, #3a7bd5); -webkit-background-clip: text; -webkit-text-fill-color: transparent; white-space: nowrap; }
+        .nav-menu { flex: 1; padding: 10px 0; overflow-y: auto; }
+        .nav-item { display: flex; align-items: center; padding: 12px 20px; color: var(--text-secondary); cursor: pointer; transition: all 0.3s; white-space: nowrap; }
+        .nav-item:hover, .nav-item.active { background: var(--bg-elevated); color: var(--text-bright); border-left: 3px solid var(--accent); }
+        .nav-item i { margin-right: 12px; width: 20px; text-align: center; flex-shrink: 0; }
+        .sidebar-footer { padding: 10px; border-top: 1px solid var(--border); }
+
+        /* 侧边栏收起按钮 */
+        .sidebar-toggle { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-secondary); width: 100%; padding: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; font-size: 13px; transition: all 0.2s; }
+        .sidebar-toggle:hover { color: var(--text-bright); background: var(--bg-hover); }
+        .sidebar-toggle i { transition: transform 0.3s; }
+        .sidebar.collapsed .sidebar-toggle i { transform: rotate(180deg); }
+
+        /* 主内容区 */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; transition: margin-left 0.3s; }
+
+        /* 顶部栏 */
+        .topbar { height: 60px; background: var(--bg-card); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; transition: background 0.3s; }
+        .topbar-left { display: flex; align-items: center; gap: 20px; }
+        .topbar-right { display: flex; align-items: center; gap: 12px; }
+        .btn { padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .btn-primary { background: #238636; border: none; color: #fff; }
+        .btn-primary:hover { background: #2ea043; }
+        .btn-danger { background: #da3633; border: none; color: #fff; }
+
+        /* 主题切换按钮 */
+        .theme-toggle { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-secondary); height: 36px; padding: 0 12px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; transition: all 0.3s; white-space: nowrap; }
+        .theme-toggle:hover { color: var(--accent); background: var(--bg-hover); }
+        .theme-toggle i { font-size: 14px; }
+
+        /* 内容区 */
+        .content { flex: 1; padding: 20px; overflow-y: auto; }
+
+        /* 统计卡片 */
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 20px; }
+        .stat-card { background: var(--bg-card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); transition: background 0.3s, border 0.3s; }
+        .stat-card h3 { color: var(--text-secondary); font-size: 14px; font-weight: 400; margin-bottom: 10px; }
+        .stat-card .value { font-size: 32px; font-weight: 600; color: var(--text-bright); }
+        .stat-card .value.blue { color: #00d2ff; }
+        .stat-card .value.green { color: #3fb950; }
+        .stat-card .value.red { color: #f85149; }
+        .stat-card .value.yellow { color: #d29922; }
+
+        /* 视频监控区域 */
+        .monitor-section { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+        .video-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+        .video-card { background: var(--bg-card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); transition: background 0.3s, border 0.3s; }
+        .video-header { padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+        .video-header h4 { font-size: 14px; font-weight: 500; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .status-dot.online { background: #3fb950; }
+        .status-dot.offline { background: #8b949e; }
+        .video-content { height: 240px; background: #000; display: flex; align-items: center; justify-content: center; }
+        .video-content img { width: 100%; height: 100%; object-fit: cover; }
+        .video-placeholder { color: var(--text-secondary); font-size: 14px; }
+
+        /* 报警列表 */
+        .alert-panel { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); height: 540px; display: flex; flex-direction: column; transition: background 0.3s, border 0.3s; }
+        .panel-header { padding: 15px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .panel-header h3 { font-size: 16px; font-weight: 500; }
+        .alert-list { flex: 1; overflow-y: auto; padding: 10px; }
+        .alert-item { padding: 12px; border-radius: 8px; margin-bottom: 10px; background: var(--bg-elevated); border-left: 3px solid; }
+        .alert-item.danger { border-color: #f85149; }
+        .alert-item.warning { border-color: #d29922; }
+        .alert-item.info { border-color: #58a6ff; }
+        .alert-item .time { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+        .alert-item .message { font-size: 14px; }
+
+        /* 表格 */
+        .table-container { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); margin-top: 20px; transition: background 0.3s, border 0.3s; }
+        .table-header { padding: 15px; border-bottom: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: var(--bg-elevated); color: var(--text-secondary); font-weight: 500; font-size: 14px; }
+        td { font-size: 14px; color: var(--text-primary); }
+        tr:hover { background: var(--bg-elevated); }
+
+        /* 分页 */
+        .pagination { padding: 15px; display: flex; justify-content: flex-end; }
+
+        /* 标签 */
+        .tag { padding: 4px 10px; border-radius: 12px; font-size: 12px; }
+        .tag.success { background: rgba(63,185,80,0.2); color: #3fb950; }
+        .tag.danger { background: rgba(248,81,73,0.2); color: #f85149; }
+        .tag.warning { background: rgba(210,153,34,0.2); color: #d29922; }
+        .tag.primary { background: rgba(88,166,255,0.2); color: #58a6ff; }
+        .tag.secondary { background: rgba(139,148,158,0.2); color: #8b949e; }
+
+        /* 页面切换 */
+        .page { display: none; }
+        .page.active { display: block; }
+
+        /* 系统设置页面 */
+        .setting-section { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); padding: 20px; margin-bottom: 20px; transition: background 0.3s, border 0.3s; }
+        .setting-section h3 { margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+        .setting-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--bg-elevated); }
+        .setting-item:last-child { border-bottom: none; }
+        .setting-label { font-size: 14px; }
+        .setting-desc { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+        /* 模态框样式 */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--modal-backdrop); z-index: 1000; display: none; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal-content { background: var(--bg-card); border-radius: 12px; width: 500px; max-width: 90%; border: 1px solid var(--border); transition: background 0.3s, border 0.3s; }
+        .modal-header { padding: 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { font-size: 18px; font-weight: 500; }
+        .modal-close { background: none; border: none; color: var(--text-secondary); font-size: 24px; cursor: pointer; }
+        .modal-close:hover { color: var(--text-bright); }
+        .modal-body { padding: 20px; }
+        .modal-footer { padding: 15px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+        /* 表单样式 */
+        .form-item { margin-bottom: 20px; }
+        .form-item label { display: block; margin-bottom: 8px; color: var(--text-primary); font-size: 14px; }
+        .form-item input, .form-item select { width: 100%; height: 40px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px; padding: 0 12px; color: var(--text-primary); font-size: 14px; transition: background 0.3s, border 0.3s, color 0.3s; }
+        .form-item input:focus, .form-item select:focus { outline: none; border-color: var(--accent); }
+        .form-item select { cursor: pointer; }
+
+        /* 操作按钮 */
+        .action-btn { padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; border: none; margin-right: 8px; }
+        .action-btn.edit { background: var(--bg-elevated); color: var(--accent-blue); border: 1px solid var(--border); }
+        .action-btn.edit:hover { background: var(--bg-hover); }
+        .action-btn.delete { background: var(--bg-elevated); color: var(--accent-red); border: 1px solid var(--border); }
+        .action-btn.delete:hover { background: var(--bg-hover); }
+        .action-btn.handle { background: #238636; color: #fff; }
+        .action-btn.handle:hover { background: #2ea043; }
+
+        /* 禁用选项 */
+        option:disabled { color: var(--text-secondary); }
+
+        /* ===== 浅色主题覆盖（内联样式） ===== */
+        [data-theme="light"] select,
+        [data-theme="light"] input[type="text"],
+        [data-theme="light"] input[type="file"] {
+            background: #ffffff !important; border-color: #d0d7de !important; color: #24292f !important;
+        }
+        [data-theme="light"] .content { background: var(--bg-body); }
+        [data-theme="light"] .content h3, [data-theme="light"] .content h4,
+        [data-theme="light"] .content h5 { color: var(--text-bright) !important; }
+
+        /* 3D建筑面板主题覆盖 */
+        [data-theme="light"] #page-building3d [style*="background: #161b22"],
+        [data-theme="light"] #page-building3d [style*="background:#161b22"] { background: #ffffff !important; border-color: #d0d7de !important; }
+        [data-theme="light"] #page-building3d [style*="background: #0d1117"],
+        [data-theme="light"] #page-building3d [style*="background:#0d1117"] { background: #f6f8fa !important; }
+        [data-theme="light"] #page-building3d [style*="background: #21262d"],
+        [data-theme="light"] #page-building3d [style*="background:#21262d"] { background: #f6f8fa !important; border-color: #d0d7de !important; }
+        [data-theme="light"] #page-building3d [style*="color: #c9d1d9"],
+        [data-theme="light"] #page-building3d [style*="color:#c9d1d9"] { color: #24292f !important; }
+        [data-theme="light"] #page-building3d [style*="color: #8b949e"],
+        [data-theme="light"] #page-building3d [style*="color:#8b949e"] { color: #656d76 !important; }
+        [data-theme="light"] #page-building3d [style*="color: #fff;"] { color: #1f2328 !important; }
+        [data-theme="light"] #page-building3d [style*="border: 1px solid #30363d"],
+        [data-theme="light"] #page-building3d [style*="border:1px solid #30363d"] { border-color: #d0d7de !important; }
+        [data-theme="light"] #page-building3d [style*="border-bottom: 1px solid #30363d"] { border-bottom-color: #d0d7de !important; }
+        [data-theme="light"] #page-building3d [style*="border-top: 1px solid #30363d"] { border-top-color: #d0d7de !important; }
+
+        /* 实时监控页面主题覆盖 */
+        [data-theme="light"] #page-monitor [style*="background: #21262d"],
+        [data-theme="light"] #page-monitor [style*="background:#21262d"] { background: #f6f8fa !important; }
+        [data-theme="light"] #page-monitor [style*="background: #0d1117"],
+        [data-theme="light"] #page-monitor [style*="background:#0d1117"] { background: #ffffff !important; }
+        [data-theme="light"] #page-monitor [style*="color: #8b949e"],
+        [data-theme="light"] #page-monitor [style*="color:#8b949e"] { color: #656d76 !important; }
+        [data-theme="light"] #page-monitor [style*="color: #c9d1d9"],
+        [data-theme="light"] #page-monitor [style*="color:#c9d1d9"] { color: #24292f !important; }
+        [data-theme="light"] #page-monitor [style*="border: 1px solid #30363d"] { border-color: #d0d7de !important; }
+        [data-theme="light"] #page-monitor [style*="border-top: 1px solid #30363d"] { border-top-color: #d0d7de !important; }
+
+        /* 人员/人脸录入页面主题覆盖 */
+        [data-theme="light"] #page-person [style*="background: #21262d"],
+        [data-theme="light"] #page-face [style*="background: #21262d"],
+        [data-theme="light"] #page-person [style*="background:#21262d"],
+        [data-theme="light"] #page-face [style*="background:#21262d"] { background: #f6f8fa !important; }
+        [data-theme="light"] #page-person [style*="background: #0d1117"],
+        [data-theme="light"] #page-face [style*="background: #0d1117"],
+        [data-theme="light"] #page-person [style*="background:#0d1117"],
+        [data-theme="light"] #page-face [style*="background:#0d1117"] { background: #ffffff !important; }
+        [data-theme="light"] #page-person [style*="color: #8b949e"],
+        [data-theme="light"] #page-face [style*="color: #8b949e"],
+        [data-theme="light"] #page-person [style*="color:#8b949e"],
+        [data-theme="light"] #page-face [style*="color:#8b949e"] { color: #656d76 !important; }
+        [data-theme="light"] #page-person [style*="color: #c9d1d9"],
+        [data-theme="light"] #page-face [style*="color: #c9d1d9"],
+        [data-theme="light"] #page-person [style*="color:#c9d1d9"],
+        [data-theme="light"] #page-face [style*="color:#c9d1d9"] { color: #24292f !important; }
+        [data-theme="light"] #page-person [style*="border: 1px solid #30363d"],
+        [data-theme="light"] #page-face [style*="border: 1px solid #30363d"],
+        [data-theme="light"] #page-person [style*="border:2px dashed #30363d"],
+        [data-theme="light"] #page-face [style*="border:2px dashed #30363d"] { border-color: #d0d7de !important; }
+
+        /* 通用按钮主题覆盖 */
+        [data-theme="light"] button[style*="background: #21262d"],
+        [data-theme="light"] button[style*="background:#21262d"] { background: #f6f8fa !important; color: #24292f !important; border-color: #d0d7de !important; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 侧边栏 -->
+        <aside class="sidebar" id="sidebar">
+            <div class="logo">
+                <h2>SmartMonitor</h2>
+            </div>
+            <nav class="nav-menu">
+                <div class="nav-item active" data-page="monitor"><i class="fas fa-desktop"></i> <span>实时监控</span></div>
+                <div class="nav-item" data-page="person"><i class="fas fa-users"></i> <span>人员管理</span></div>
+                <div class="nav-item" data-page="face"><i class="fas fa-user-plus"></i> <span>人脸录入</span></div>
+                <div class="nav-item" data-page="area"><i class="fas fa-map-marked-alt"></i> <span>区域管理</span></div>
+                <div class="nav-item" data-page="building3d"><i class="fas fa-building"></i> <span>3D建筑</span></div>
+                <div class="nav-item" data-page="camera"><i class="fas fa-video"></i> <span>摄像头</span></div>
+                <div class="nav-item" data-page="alert"><i class="fas fa-bell"></i> <span>报警记录</span></div>
+                <div class="nav-item" data-page="setting"><i class="fas fa-cog"></i> <span>系统设置</span></div>
+            </nav>
+            <div class="sidebar-footer">
+                <button class="sidebar-toggle" onclick="toggleSidebar()">
+                    <i class="fas fa-chevron-left"></i>
+                    <span>收起菜单</span>
+                </button>
+            </div>
+        </aside>
+        
+        <!-- 主内容 -->
+        <main class="main-content">
+            <!-- 顶部栏 -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <h3 style="font-weight: 500;">智能监控中心</h3>
+                </div>
+                <div class="topbar-right">
+                    <button class="theme-toggle" onclick="toggleTheme()" title="切换主题">
+                        <i id="themeIcon" class="fas fa-sun"></i>
+                        <span id="themeText">浅色模式</span>
+                    </button>
+                    <span id="currentTime"></span>
+                    <button class="btn btn-danger" onclick="handleLogout()">退出登录</button>
+                </div>
+            </header>
+            
+            <!-- 内容区 -->
+            <div class="content">
+                <!-- 实时监控页面 -->
+                <div id="page-monitor" class="page active">
+                <!-- 统计卡片 -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>在线摄像头</h3>
+                        <div class="value green">9 / 10</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>今日报警</h3>
+                        <div class="value red">7</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>授权人员</h3>
+                        <div class="value blue">15</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>监控区域</h3>
+                        <div class="value yellow">5</div>
+                    </div>
+                </div>
+                
+                <!-- 权限检测 (图片 + 视频) -->
+                <div style="background: #21262d; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                    <h4 style="margin-bottom: 15px;"><i class="fas fa-shield-alt"></i> 权限检测</h4>
+
+                    <!-- 图片检测 -->
+                    <div style="margin-bottom: 20px;">
+                        <div style="color: #8b949e; margin-bottom: 10px; font-size: 13px;"><i class="fas fa-image"></i> 图片检测</div>
+                        <div style="display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 300px;">
+                                <div style="margin-bottom: 10px;">
+                                    <label style="color: #8b949e; margin-bottom: 5px; display: block;">选择测试区域</label>
+                                    <select id="testAreaId" style="width: 100%; padding: 8px; background: #0d1117; border: 1px solid #30363d; color: #c9d1d9; border-radius: 4px;">
+                                        <option value="entrance">园区大门 (非敏感)</option>
+                                        <option value="restricted_zone_1">研发中心 (需经理权限)</option>
+                                        <option value="restricted_zone_2">财务室 (需管理员权限)</option>
+                                        <option value="warehouse">仓库区域 (需员工权限)</option>
+                                    </select>
+                                </div>
+                                <div style="margin-bottom: 10px;">
+                                    <label style="color: #8b949e; margin-bottom: 5px; display: block;">上传测试图片</label>
+                                    <input type="file" id="testImageInput" accept="image/*" style="color: #c9d1d9;">
+                                </div>
+                                <button class="btn btn-primary" onclick="analyzeTestImage()" style="width: 100%;">
+                                    <i class="fas fa-search"></i> 分析图片
+                                </button>
+                            </div>
+                            <div style="flex: 1; min-width: 300px;">
+                                <div id="testResultPanel" style="background: #0d1117; padding: 15px; border-radius: 8px; min-height: 150px;">
+                                    <div style="color: #8b949e; text-align: center; padding: 40px 0;">
+                                        上传图片并点击"分析图片"查看结果
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="border-top: 1px solid #30363d; margin-bottom: 15px;"></div>
+
+                    <!-- 视频检测 -->
+                    <div>
+                        <div style="color: #8b949e; margin-bottom: 10px; font-size: 13px;"><i class="fas fa-video"></i> 视频检测</div>
+                        <div style="display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 280px;">
+                                <div style="margin-bottom: 10px;">
+                                    <label style="color: #8b949e; margin-bottom: 5px; display: block;">选择测试区域</label>
+                                    <select id="testVideoAreaId" style="width: 100%; padding: 8px; background: #0d1117; border: 1px solid #30363d; color: #c9d1d9; border-radius: 4px;">
+                                        <option value="entrance">园区大门 (非敏感)</option>
+                                        <option value="restricted_zone_1">研发中心 (需经理权限)</option>
+                                        <option value="restricted_zone_2">财务室 (需管理员权限)</option>
+                                        <option value="warehouse">仓库区域 (需员工权限)</option>
+                                    </select>
+                                </div>
+                                <div style="margin-bottom: 10px;">
+                                    <label style="color: #8b949e; margin-bottom: 5px; display: block;">上传测试视频</label>
+                                    <input type="file" id="testVideoInput" accept="video/*,.mp4,.avi,.flv,.mov,.mkv,.webm" style="color: #c9d1d9;">
+                                </div>
+                                <div style="margin-bottom: 10px;">
+                                    <label style="color: #8b949e; margin-bottom: 5px; display: block;">检测间隔（秒）</label>
+                                    <select id="videoSampleInterval" style="width: 100%; padding: 8px; background: #0d1117; border: 1px solid #30363d; color: #c9d1d9; border-radius: 4px;">
+                                        <option value="0.5">0.5 秒</option>
+                                        <option value="1" selected>1 秒</option>
+                                        <option value="2">2 秒</option>
+                                    </select>
+                                </div>
+                                <div id="videoRealtimeStatus" style="margin-bottom: 8px; color: #8b949e; font-size: 12px;"></div>
+                            </div>
+                            <div style="flex: 1; min-width: 280px;">
+                                <div id="videoRealtimePlayer" style="background: #0d1117; padding: 10px; border-radius: 8px; display: none;">
+                                    <video id="videoRealtimeVideo" controls playsinline style="width: 100%; max-height: 360px; background: #000; border-radius: 6px;"></video>
+                                </div>
+                                <div id="videoRealtimePlaceholder" style="background: #0d1117; padding: 40px; border-radius: 8px; text-align: center; color: #8b949e; min-height: 200px;">
+                                    上传视频后自动预览并实时检测
+                                </div>
+                            </div>
+                            <div style="flex: 1; min-width: 280px;">
+                                <div id="videoRealtimeResult" style="background: #0d1117; padding: 15px; border-radius: 8px; min-height: 200px; max-height: 380px; overflow-y: auto;">
+                                    <div style="color: #8b949e; text-align: center; padding: 40px 0;">
+                                        检测结果将实时显示在此
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 视频行人监测 (上传视频，实时跟踪框+速度标注) -->
+                <div style="background: #21262d; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                    <h4 style="margin-bottom: 15px;"><i class="fas fa-video"></i> 视频监测</h4>
+                    <p style="color: #8b949e; font-size: 13px; margin-bottom: 15px;">上传视频后自动识别人物动作行为</p>
+                    <div style="display: flex; gap: 15px; align-items: flex-start; flex-wrap: wrap;">
+                        <div style="flex: 0 0 200px;">
+                            <div style="margin-bottom: 10px;">
+                                <label style="color: #8b949e; margin-bottom: 5px; display: block;">选择视频</label>
+                                <input type="file" id="videoMonitorInput" accept="video/*,.mp4,.avi,.flv,.mov,.mkv,.webm" style="color: #c9d1d9;">
+                            </div>
+                            <button class="btn btn-primary" id="videoMonitorBtn" onclick="processVideoMonitor()" style="width: 100%;">
+                                <i class="fas fa-play"></i> 开始处理
+                            </button>
+                            <div id="videoMonitorProgress" style="margin-top: 10px; display: none;">
+                                <div style="background: #30363d; border-radius: 6px; height: 20px; overflow: hidden; position: relative;">
+                                    <div id="videoMonitorProgressBar" style="background: linear-gradient(90deg, #00d2ff, #3a7bd5); height: 100%; width: 0%; transition: width 0.3s ease; border-radius: 6px;"></div>
+                                    <span id="videoMonitorProgressText" style="position: absolute; top: 0; left: 0; right: 0; text-align: center; line-height: 20px; font-size: 12px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.5);">0%</span>
+                                </div>
+                                <div id="videoMonitorProgressMsg" style="color: #8b949e; font-size: 12px; margin-top: 4px; text-align: center;"></div>
+                            </div>
+                            <div id="videoMonitorError" style="margin-top: 10px; color: #f85149; font-size: 13px; display: none;"></div>
+                        </div>
+                        <div style="flex: 1; min-width: 360px;">
+                            <div id="videoMonitorPlayer" style="display: none;">
+                                <div style="color: #c9d1d9; margin-bottom: 8px;">视频：</div>
+                                <video id="videoMonitorVideo" controls playsinline style="width: 100%; max-height: 480px; background: #000; border-radius: 8px;"></video>
+                                <div id="videoMonitorDownloadArea" style="margin-top: 10px;">
+                                    <a id="videoMonitorDownload" href="#" class="btn btn-primary" style="display: inline-block; text-decoration: none;"><i class="fas fa-download"></i> 下载视频</a>
+                                </div>
+                                <div id="videoMonitorFallback" style="display: none; margin-top: 10px; padding: 12px; background: #161b22; border-radius: 6px; color: #d29922; font-size: 13px;">
+                                    当前浏览器无法直接播放，请点击上方「下载视频」后用本地播放器打开。
+                                </div>
+                            </div>
+                            <div id="videoMonitorPlaceholder" style="background: #0d1117; padding: 40px; border-radius: 8px; text-align: center; color: #8b949e; min-height: 240px;">
+                                上传视频并点击「开始处理」
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 监控区域（已迁移到3D建筑模块） -->
+                
+                <!-- 人员列表 -->
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3 style="font-weight: 500;">授权人员列表</h3>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>姓名</th>
+                                <th>部门</th>
+                                <th>权限级别</th>
+                                <th>注册时间</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1</td>
+                                <td>张三</td>
+                                <td>研发部</td>
+                                <td><span class="tag success">管理员</span></td>
+                                <td>2026-01-15</td>
+                                <td><span class="tag success">正常</span></td>
+                                <td><button class="action-btn edit" onclick="editPerson(1)">编辑</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="pagination">
+                        <span style="color: #8b949e; margin-right: 20px;">共 156 条</span>
+                        <button class="btn" style="background: #21262d; border: 1px solid #30363d; color: #c9d1d9;">上一页</button>
+                        <span style="padding: 0 15px; color: #c9d1d9;">1 / 16</span>
+                        <button class="btn" style="background: #21262d; border: 1px solid #30363d; color: #c9d1d9;">下一页</button>
+                    </div>
+                </div>
+                </div>
+
+                <!-- 人员管理页面 -->
+                <div id="page-person" class="page">
+                    <div class="table-container">
+                        <div class="table-header">
+                            <h3 style="font-weight: 500;">人员管理</h3>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>姓名</th>
+                                    <th>部门</th>
+                                    <th>权限级别</th>
+                                    <th>注册时间</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>1</td>
+                                    <td>张三</td>
+                                    <td>研发部</td>
+                                    <td><span class="tag success">管理员</span></td>
+                                    <td>2026-01-15</td>
+                                    <td><span class="tag success">正常</span></td>
+                                    <td><button class="action-btn edit" onclick="editPerson(1)">编辑</button></td>
+                                </tr>
+                                <tr>
+                                    <td>2</td>
+                                    <td>李四</td>
+                                    <td>市场部</td>
+                                    <td><span class="tag warning">员工</span></td>
+                                    <td>2026-02-01</td>
+                                    <td><span class="tag success">正常</span></td>
+                                    <td><button class="action-btn edit" onclick="editPerson(2)">编辑</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 人脸录入页面 -->
+                <div id="page-face" class="page">
+                    <div class="table-container">
+                        <div class="table-header">
+                            <h3 style="font-weight: 500;">人脸录入</h3>
+                            <p style="color: #8b949e; margin-top: 10px;">
+                                上传照片注册授权人员，支持JPG、PNG格式。建议使用正面免冠照片。
+                            </p>
+                        </div>
+                        <div style="background: #21262d; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label" style="color: #c9d1d9;">人员姓名 *</label>
+                                        <input type="text" class="form-control" id="facePersonName" placeholder="请输入姓名" style="background: #0d1117; border: 1px solid #30363d; color: #c9d1d9;">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label" style="color: #c9d1d9;">权限级别</label>
+                                        <select class="form-select" id="facePermissionLevel" style="background: #0d1117; border: 1px solid #30363d; color: #c9d1d9;">
+                                            <option value="0">访客 (visitor)</option>
+                                            <option value="1" selected>员工 (staff)</option>
+                                            <option value="2">经理 (manager)</option>
+                                            <option value="3">管理员 (admin)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label" style="color: #c9d1d9;">人脸照片 *</label>
+                                        <div id="facePreviewContainer" style="width: 100%; height: 200px; background: #0d1117; border: 2px dashed #30363d; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer;" onclick="document.getElementById('faceImageInput').click()">
+                                            <div id="facePlaceholder" style="text-align: center; color: #8b949e;">
+                                                <i class="fas fa-user" style="font-size: 3rem; margin-bottom: 10px;"></i>
+                                                <p>点击上传照片</p>
+                                            </div>
+                                            <img id="facePreviewImg" style="max-width: 100%; max-height: 100%; display: none;">
+                                        </div>
+                                        <input type="file" id="faceImageInput" accept="image/*" style="display: none;">
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary" onclick="submitFaceRegistration()" style="width: 100%;">
+                                <i class="fas fa-user-plus"></i> 录入人脸
+                            </button>
+                        </div>
+
+                        <h4 style="font-weight: 500; margin-top: 30px;">已录入人员</h4>
+                        <table style="margin-top: 15px;">
+                            <thead>
+                                <tr>
+                                    <th>编号</th>
+                                    <th>姓名</th>
+                                    <th>权限</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="faceDbList">
+                                <tr><td colspan="4" style="text-align: center; color: #8b949e;">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 区域管理页面 -->
+                <div id="page-area" class="page">
+                    <div class="table-container">
+                        <div class="table-header">
+                            <h3 style="font-weight: 500;">区域管理</h3>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>区域名称</th>
+                                    <th>摄像头数量</th>
+                                    <th>报警阈值</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>园区大门</td>
+                                    <td>4</td>
+                                    <td>中</td>
+                                    <td><span class="tag success">启用</span></td>
+                                    <td><button class="action-btn edit" onclick="editArea(1)">编辑</button></td>
+                                </tr>
+                                <tr>
+                                    <td>研发中心</td>
+                                    <td>1</td>
+                                    <td>高</td>
+                                    <td><span class="tag success">启用</span></td>
+                                    <td><button class="action-btn edit" onclick="editArea(3)">编辑</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 3D建筑模型页面 -->
+                <div id="page-building3d" class="page">
+                    <div style="display: flex; gap: 15px; height: calc(100vh - 120px);">
+                        <!-- 3D画布 -->
+                        <div style="flex: 1; position: relative; background: #161b22; border-radius: 12px; border: 1px solid #30363d; overflow: hidden;">
+                            <canvas id="building3dCanvas" style="width: 100%; height: 100%; display: block;"></canvas>
+                            <div style="position: absolute; bottom: 15px; left: 15px; background: rgba(0,0,0,0.7); padding: 8px 14px; border-radius: 6px; color: #8b949e; font-size: 12px;">
+                                <i class="fas fa-mouse-pointer"></i> 左键旋转 · 右键平移 · 滚轮缩放 · 点击摄像头查看监控
+                            </div>
+                            <div id="cameraTooltip3d" style="display: none; position: absolute; background: rgba(0,0,0,0.85); color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 13px; pointer-events: none; border: 1px solid #00d2ff; z-index: 10;">
+                            </div>
+                        </div>
+                        <!-- 摄像头监控面板 -->
+                        <div style="width: 360px; display: flex; flex-direction: column; gap: 10px;">
+                            <!-- 建筑概览 -->
+                            <div style="background: #161b22; border-radius: 12px; border: 1px solid #30363d; padding: 15px;">
+                                <h3 style="font-size: 15px; font-weight: 500; margin-bottom: 12px;"><i class="fas fa-building" style="color: #00d2ff;"></i> 建筑概览</h3>
+                                <div style="color: #8b949e; font-size: 13px; line-height: 1.8;">
+                                    <div>楼层：<span style="color: #fff;">3层</span></div>
+                                    <div>摄像头：<span style="color: #3fb950;">9 在线</span> / <span style="color: #f85149;">1 离线</span></div>
+                                    <div>监控区域：<span style="color: #fff;">5 个</span></div>
+                                </div>
+                            </div>
+                            <!-- 摄像头监控画面 -->
+                            <div id="cameraView3d" style="background: #161b22; border-radius: 12px; border: 1px solid #30363d; padding: 15px; flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+                                <!-- 默认：摄像头列表 -->
+                                <div id="cameraListView3d">
+                                    <h3 style="font-size: 15px; font-weight: 500; margin-bottom: 12px;"><i class="fas fa-video" style="color: #00d2ff;"></i> 摄像头列表</h3>
+                                    <div id="cameraList3d"></div>
+                                </div>
+                                <!-- 选中后：摄像头监控画面 -->
+                                <div id="cameraDetailView3d" style="display: none; flex: 1; flex-direction: column; overflow: hidden;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                        <h3 id="cameraDetailName3d" style="font-size: 15px; font-weight: 500;"><i class="fas fa-video" style="color: #3fb950;"></i> 南大门</h3>
+                                        <button onclick="backToCameraList3d()" style="background: #21262d; border: 1px solid #30363d; color: #8b949e; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;"><i class="fas fa-arrow-left"></i> 返回</button>
+                                    </div>
+                                    <!-- 视频画面 -->
+                                    <div id="cameraVideoArea3d" style="flex: 1; background: #0d1117; border-radius: 8px; display: flex; align-items: center; justify-content: center; min-height: 240px; position: relative; overflow: hidden;">
+                                    </div>
+                                    <!-- 摄像头信息 -->
+                                    <div id="cameraDetailInfo3d" style="margin-top: 10px; color: #8b949e; font-size: 12px; line-height: 1.8;"></div>
+                                    <!-- 最近报警 -->
+                                    <div style="margin-top: 10px;">
+                                        <h4 style="font-size: 13px; color: #8b949e; margin-bottom: 6px;"><i class="fas fa-bell" style="color: #f85149;"></i> 最近报警</h4>
+                                        <div id="cameraAlerts3d" style="max-height: 120px; overflow-y: auto;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 摄像头页面 -->
+                <div id="page-camera" class="page">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <h3>在线摄像头</h3>
+                            <div class="value green">8 / 12</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>离线摄像头</h3>
+                            <div class="value red">4</div>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <div class="table-header">
+                            <h3 style="font-weight: 500;">摄像头列表</h3>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>名称</th>
+                                    <th>位置</th>
+                                    <th>楼层</th>
+                                    <th>状态</th>
+                                    <th>分辨率</th>
+                                    <th>视频流</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>1</td>
+                                    <td>南大门</td>
+                                    <td>园区大门</td>
+                                    <td>1F</td>
+                                    <td><span class="tag success">在线</span></td>
+                                    <td>1080P</td>
+                                    <td><button class="action-btn edit" onclick="editCamera(1)">编辑</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 报警记录页面 -->
+                <div id="page-alert" class="page">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <h3>今日报警</h3>
+                            <div class="value red">23</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>未处理</h3>
+                            <div class="value yellow">5</div>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <div class="table-header">
+                            <h3 style="font-weight: 500;">报警记录</h3>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>时间</th>
+                                    <th>类型</th>
+                                    <th>位置</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>2026-04-26 16:30</td>
+                                    <td><span class="tag danger">闯入</span></td>
+                                    <td>南大门</td>
+                                    <td><span class="tag warning">未处理</span></td>
+                                    <td><button class="action-btn handle" onclick="handleAlert(1)">处理</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 系统设置页面 -->
+                <div id="page-setting" class="page">
+                    <div class="setting-section">
+                        <h3>基本设置</h3>
+                        <div class="setting-item">
+                            <div>
+                                <div class="setting-label">系统名称</div>
+                                <div class="setting-desc">显示在界面左上角的系统名称</div>
+                            </div>
+                            <input type="text" value="SmartMonitor" style="background: #21262d; border: 1px solid #30363d; color: #fff; padding: 8px 12px; border-radius: 6px;">
+                        </div>
+                        <div class="setting-item">
+                            <div>
+                                <div class="setting-label">自动刷新间隔</div>
+                                <div class="setting-desc">实时数据自动刷新时间（秒）</div>
+                            </div>
+                            <input type="number" value="5" style="background: #21262d; border: 1px solid #30363d; color: #fff; padding: 8px 12px; border-radius: 6px;">
+                        </div>
+                    </div>
+                    <div class="setting-section">
+                        <h3>报警设置</h3>
+                        <div class="setting-item">
+                            <div>
+                                <div class="setting-label">邮件通知</div>
+                                <div class="setting-desc">报警发生时发送邮件通知</div>
+                            </div>
+                            <input type="checkbox" checked>
+                        </div>
+                        <div class="setting-item">
+                            <div>
+                                <div class="setting-label">短信通知</div>
+                                <div class="setting-desc">报警发生时发送短信通知</div>
+                            </div>
+                            <input type="checkbox">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- 编辑人员模态框 -->
+    <div id="personModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>编辑人员信息</h3>
+                <button class="modal-close" onclick="closeModal('personModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="personForm">
+                    <input type="hidden" id="personId">
+                    <div class="form-item">
+                        <label>姓名</label>
+                        <input type="text" id="personName" placeholder="请输入姓名" required>
+                    </div>
+                    <div class="form-item">
+                        <label>部门</label>
+                        <select id="personDept" required>
+                            <option value="研发部">研发部</option>
+                            <option value="市场部">市场部</option>
+                            <option value="保安部">保安部</option>
+                            <option value="行政部">行政部</option>
+                            <option value="财务部">财务部</option>
+                            <option value="访客">访客</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>权限级别</label>
+                        <select id="personRole" required>
+                            <option value="管理员">管理员</option>
+                            <option value="员工">员工</option>
+                            <option value="访客">访客</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>状态</label>
+                        <select id="personStatus" required>
+                            <option value="正常">正常</option>
+                            <option value="临时">临时</option>
+                            <option value="禁用">禁用</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="background: #21262d; border: 1px solid #30363d; color: #c9d1d9;" onclick="closeModal('personModal')">取消</button>
+                <button class="btn btn-primary" onclick="savePerson()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 编辑区域模态框 -->
+    <div id="areaModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>编辑区域信息</h3>
+                <button class="modal-close" onclick="closeModal('areaModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="areaForm">
+                    <input type="hidden" id="areaId">
+                    <div class="form-item">
+                        <label>区域名称</label>
+                        <input type="text" id="areaName" placeholder="请输入区域名称" required>
+                    </div>
+                    <div class="form-item">
+                        <label>摄像头数量</label>
+                        <input type="number" id="areaCameraCount" placeholder="请输入摄像头数量" min="0" required>
+                    </div>
+                    <div class="form-item">
+                        <label>报警阈值</label>
+                        <select id="areaThreshold" required>
+                            <option value="低">低</option>
+                            <option value="中">中</option>
+                            <option value="高">高</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>状态</label>
+                        <select id="areaStatus" required>
+                            <option value="启用">启用</option>
+                            <option value="禁用">禁用</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="background: #21262d; border: 1px solid #30363d; color: #c9d1d9;" onclick="closeModal('areaModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveArea()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 编辑摄像头模态框 -->
+    <div id="editCameraModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>编辑摄像头</h3>
+                <button class="modal-close" onclick="closeModal('editCameraModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="editCameraForm">
+                    <input type="hidden" id="editCameraId">
+                    <div class="form-item">
+                        <label>摄像头名称</label>
+                        <input type="text" id="editCameraName" placeholder="请输入摄像头名称" required>
+                    </div>
+                    <div class="form-item">
+                        <label>所属区域</label>
+                        <select id="editCameraArea" required>
+                            <option value="">请选择区域</option>
+                            <option value="园区大门">园区大门</option>
+                            <option value="办公楼大厅">办公楼大厅</option>
+                            <option value="研发中心">研发中心</option>
+                            <option value="财务室">财务室</option>
+                            <option value="仓库区域">仓库区域</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>分辨率</label>
+                        <select id="editCameraResolution" required>
+                            <option value="720P">720P</option>
+                            <option value="1080P">1080P</option>
+                            <option value="4K">4K</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>状态</label>
+                        <select id="editCameraStatus" required>
+                            <option value="在线">在线</option>
+                            <option value="离线">离线</option>
+                            <option value="维护中">维护中</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>视频流地址</label>
+                        <input type="text" id="editCameraRtsp" placeholder="RTSP/HTTP 视频流地址，如 rtsp://admin:pass@192.168.1.100:554/stream">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="background: #21262d; border: 1px solid #30363d; color: #c9d1d9;" onclick="closeModal('editCameraModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveEditCamera()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 处理报警模态框 -->
+    <div id="alertModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>处理报警</h3>
+                <button class="modal-close" onclick="closeModal('alertModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="alertForm">
+                    <input type="hidden" id="alertId">
+                    <div class="form-item">
+                        <label>报警类型</label>
+                        <input type="text" id="alertType" disabled>
+                    </div>
+                    <div class="form-item">
+                        <label>位置</label>
+                        <input type="text" id="alertLocation" disabled>
+                    </div>
+                    <div class="form-item">
+                        <label>处理方式</label>
+                        <select id="alertAction" required>
+                            <option value="">请选择处理方式</option>
+                            <option value="已确认">已确认</option>
+                            <option value="误报">误报</option>
+                            <option value="已转交">已转交</option>
+                            <option value="处理中">处理中</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>处理备注</label>
+                        <input type="text" id="alertRemark" placeholder="请输入处理备注">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="background: #21262d; border: 1px solid #30363d; color: #c9d1d9;" onclick="closeModal('alertModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveAlert()">确认处理</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 人脸权限修改 -->
+    <div id="facePermissionModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="facePermModalTitle">修改权限</h3>
+                <button class="modal-close" onclick="closeModal('facePermissionModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="facePermCurrentHint" style="color: #8b949e; margin-bottom: 16px;"></p>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <button type="button" class="btn" style="width: 100%; background: #21262d; border: 1px solid #30363d; color: #c9d1d9;" onclick="applyFacePermission(0)">访客 (visitor)</button>
+                    <button type="button" class="btn btn-primary" style="width: 100%;" onclick="applyFacePermission(1)">员工 (staff)</button>
+                    <button type="button" class="btn" style="width: 100%; background: rgba(210,153,34,0.2); border: 1px solid #d29922; color: #d29922;" onclick="applyFacePermission(2)">经理 (manager)</button>
+                    <button type="button" class="btn" style="width: 100%; background: rgba(248,81,73,0.2); border: 1px solid #f85149; color: #f85149;" onclick="applyFacePermission(3)">管理员 (admin)</button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="background: #21262d; border: 1px solid #30363d; color: #c9d1d9;" onclick="closeModal('facePermissionModal')">取消</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://unpkg.com/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <script>
+        // ===== 主题切换 =====
+        function toggleTheme() {
+            var html = document.documentElement;
+            var current = html.getAttribute('data-theme');
+            var next = current === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+            updateThemeIcon(next);
+            // 更新3D场景背景
+            if (window._building3dScene) {
+                window._building3dScene.background.set(next === 'light' ? 0xf0f2f5 : 0x0d1117);
+                window._building3dScene.fog = new THREE.FogExp2(next === 'light' ? 0xf0f2f5 : 0x0d1117, 0.012);
+            }
+        }
+        function updateThemeIcon(theme) {
+            var icon = document.getElementById('themeIcon');
+            var text = document.getElementById('themeText');
+            if (icon) {
+                icon.className = theme === 'light' ? 'fas fa-moon' : 'fas fa-sun';
+            }
+            if (text) {
+                text.textContent = theme === 'light' ? '深色模式' : '浅色模式';
+            }
+        }
+        // 恢复主题
+        (function() {
+            var saved = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', saved);
+            updateThemeIcon(saved);
+        })();
+
+        // ===== 侧边栏收起/展开 =====
+        function toggleSidebar() {
+            var sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('collapsed');
+            var isCollapsed = sidebar.classList.contains('collapsed');
+            localStorage.setItem('sidebarCollapsed', isCollapsed);
+            // 3D画布需要resize
+            setTimeout(function() {
+                window.dispatchEvent(new Event('resize'));
+            }, 350);
+        }
+        // 恢复侧边栏状态
+        (function() {
+            var collapsed = localStorage.getItem('sidebarCollapsed') === 'true';
+            if (collapsed) {
+                document.getElementById('sidebar').classList.add('collapsed');
+            }
+        })();
+
+        // 数据存储（清除旧缓存以使用新的默认数据）
+        (function() { localStorage.removeItem('cameras'); localStorage.removeItem('areas'); localStorage.removeItem('alerts'); })();
+        var appData = {
+            cameras: JSON.parse(localStorage.getItem('cameras')) || [
+                { id: 1, name: '南大门', area: '园区大门', status: '在线', resolution: '1080P', floor: '1F' },
+                { id: 2, name: '北大门', area: '园区大门', status: '在线', resolution: '1080P', floor: '1F' },
+                { id: 3, name: '东门岗', area: '园区大门', status: '在线', resolution: '1080P', floor: '1F' },
+                { id: 4, name: '西门岗', area: '园区大门', status: '离线', resolution: '1080P', floor: '1F' },
+                { id: 5, name: '1F大厅', area: '办公楼大厅', status: '在线', resolution: '1080P', floor: '1F' },
+                { id: 6, name: '1F走廊', area: '办公楼大厅', status: '在线', resolution: '1080P', floor: '1F' },
+                { id: 7, name: '2F走廊', area: '办公楼大厅', status: '在线', resolution: '1080P', floor: '2F' },
+                { id: 8, name: '2F办公区', area: '研发中心', status: '在线', resolution: '1080P', floor: '2F' },
+                { id: 9, name: '3F会议室', area: '财务室', status: '在线', resolution: '1080P', floor: '3F' },
+                { id: 10, name: '仓库入口', area: '仓库区域', status: '在线', resolution: '1080P', floor: '1F' }
+            ],
+            persons: JSON.parse(localStorage.getItem('persons')) || [
+                { id: 1, name: '张三', dept: '研发部', role: '管理员', status: '正常', registerDate: '2026-01-15' },
+                { id: 2, name: '李四', dept: '市场部', role: '员工', status: '正常', registerDate: '2026-02-01' },
+                { id: 3, name: '王五', dept: '保安部', role: '员工', status: '正常', registerDate: '2026-02-10' },
+                { id: 4, name: '赵六', dept: '访客', role: '访客', status: '临时', registerDate: '2026-03-01' }
+            ],
+            areas: JSON.parse(localStorage.getItem('areas')) || [
+                { id: 1, name: '园区大门', cameraCount: 4, threshold: '中', status: '启用' },
+                { id: 2, name: '办公楼大厅', cameraCount: 3, threshold: '高', status: '启用' },
+                { id: 3, name: '研发中心', cameraCount: 1, threshold: '高', status: '启用' },
+                { id: 4, name: '财务室', cameraCount: 1, threshold: '高', status: '启用' },
+                { id: 5, name: '仓库区域', cameraCount: 1, threshold: '高', status: '启用' }
+            ],
+            alerts: JSON.parse(localStorage.getItem('alerts')) || [
+                { id: 1, time: '2026-04-26 16:30', type: '闯入', location: '南大门', status: '未处理', action: '', remark: '' },
+                { id: 2, time: '2026-04-26 16:28', type: '可疑徘徊', location: '1F大厅', status: '未处理', action: '', remark: '' },
+                { id: 3, time: '2026-04-26 16:25', type: '攀爬检测', location: '2F走廊', status: '未处理', action: '', remark: '' },
+                { id: 4, time: '2026-04-26 16:20', type: '权限不足', location: '2F办公区', status: '已处理', action: '已确认', remark: '员工进入研发中心被拒' },
+                { id: 5, time: '2026-04-26 16:15', type: '权限验证', location: '南大门', status: '已处理', action: '已确认', remark: '员工正常出入' },
+                { id: 6, time: '2026-04-26 16:10', type: '未授权接近', location: '仓库入口', status: '未处理', action: '', remark: '' },
+                { id: 7, time: '2026-04-26 16:05', type: '非工作时间', location: '3F会议室', status: '已处理', action: '已确认', remark: '加班人员已核实' }
+            ]
+        };
+
+        // 保存数据到localStorage
+        function saveData() {
+            localStorage.setItem('cameras', JSON.stringify(appData.cameras));
+            localStorage.setItem('persons', JSON.stringify(appData.persons));
+            localStorage.setItem('areas', JSON.stringify(appData.areas));
+            localStorage.setItem('alerts', JSON.stringify(appData.alerts));
+        }
+
+        // 页面导航切换
+        document.querySelectorAll('.nav-item').forEach(function(item) {
+            item.addEventListener('click', function() {
+                var pageId = this.getAttribute('data-page');
+                
+                // 移除所有导航项的active状态
+                document.querySelectorAll('.nav-item').forEach(function(nav) {
+                    nav.classList.remove('active');
+                });
+                
+                // 给当前点击的导航项添加active状态
+                this.classList.add('active');
+                
+                // 隐藏所有页面
+                document.querySelectorAll('.page').forEach(function(page) {
+                    page.classList.remove('active');
+                });
+                
+                // 显示对应的页面
+                var targetPage = document.getElementById('page-' + pageId);
+                if (targetPage) {
+                    targetPage.classList.add('active');
+                }
+            });
+        });
+        
+        // 更新时间
+        function updateTime() {
+            var now = new Date();
+            var time = now.getFullYear() + '-' + 
+                String(now.getMonth()+1).padStart(2,'0') + '-' + 
+                String(now.getDate()).padStart(2,'0') + ' ' + 
+                String(now.getHours()).padStart(2,'0') + ':' + 
+                String(now.getMinutes()).padStart(2,'0') + ':' + 
+                String(now.getSeconds()).padStart(2,'0');
+            document.getElementById('currentTime').textContent = time;
+        }
+        updateTime();
+        setInterval(updateTime, 1000);
+        
+        // 检查登录状态
+        if(!localStorage.getItem('isLoggedIn')) {
+            window.location.href = 'login.html';
+        }
+        
+        // 退出登录
+        function handleLogout() {
+            localStorage.removeItem('isLoggedIn');
+            localStorage.removeItem('username');
+            window.location.href = 'login.html';
+        }
+        
+        // 模态框控制
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.add('show');
+        }
+        
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('show');
+            // 清空表单
+            var form = document.getElementById(modalId).querySelector('form');
+            if (form) form.reset();
+        }
+        
+        // 点击遮罩层关闭模态框
+        document.querySelectorAll('.modal-overlay').forEach(function(modal) {
+            modal.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.classList.remove('show');
+                }
+            });
+        });
+        
+        function saveCamera() {
+            var id = document.getElementById('cameraId').value;
+            var name = document.getElementById('cameraName').value;
+            var area = document.getElementById('cameraArea').value;
+            var resolution = document.getElementById('cameraResolution').value;
+            var rtsp = document.getElementById('cameraRtsp').value;
+            
+            if (!name || !area || !resolution) {
+                alert('请填写完整信息');
+                return;
+            }
+            
+            if (id) {
+                // 编辑
+                var camera = appData.cameras.find(function(c) { return c.id == id; });
+                if (camera) {
+                    camera.name = name;
+                    camera.area = area;
+                    camera.resolution = resolution;
+                }
+            } else {
+                // 新增
+                var newId = appData.cameras.length > 0 ? Math.max.apply(null, appData.cameras.map(function(c) { return c.id; })) + 1 : 1;
+                appData.cameras.push({
+                    id: newId,
+                    name: name,
+                    area: area,
+                    status: '离线',
+                    resolution: resolution,
+                    rtsp: rtsp
+                });
+            }
+            
+            saveData();
+            closeModal('cameraModal');
+            renderCameraTable();
+            alert('保存成功');
+        }
+        
+        // 渲染摄像头表格
+        function renderCameraTable() {
+            var tbody = document.querySelector('#page-camera table tbody');
+            if (!tbody) return;
+            
+            var html = '';
+            appData.cameras.forEach(function(camera) {
+                var statusClass = camera.status === '在线' ? 'success' : (camera.status === '离线' ? 'danger' : 'warning');
+                html += '<tr>';
+                html += '<td>' + camera.id + '</td>';
+                html += '<td>' + camera.name + '</td>';
+                html += '<td>' + camera.area + '</td>';
+                html += '<td>' + (camera.floor || '-') + '</td>';
+                html += '<td><span class="tag ' + statusClass + '">' + camera.status + '</span></td>';
+                html += '<td>' + camera.resolution + '</td>';
+                html += '<td>' + (camera.rtsp ? '<span class="tag success">已配置</span>' : '<span class="tag">未配置</span>') + '</td>';
+                html += '<td>';
+                html += '<button class="action-btn edit" onclick="editCamera(' + camera.id + ')">编辑</button>';
+                html += '<button class="action-btn delete" onclick="deleteCamera(' + camera.id + ')">删除</button>';
+                html += '</td>';
+                html += '</tr>';
+            });
+            tbody.innerHTML = html;
+            
+            // 更新统计
+            var onlineCount = appData.cameras.filter(function(c) { return c.status === '在线'; }).length;
+            var totalCount = appData.cameras.length;
+            document.querySelectorAll('#page-camera .stat-card .value')[0].textContent = onlineCount + ' / ' + totalCount;
+            document.querySelectorAll('#page-camera .stat-card .value')[1].textContent = totalCount - onlineCount;
+        }
+        
+        // 编辑摄像头
+        function editCamera(id) {
+            var camera = appData.cameras.find(function(c) { return c.id == id; });
+            if (!camera) return;
+            
+            document.getElementById('editCameraId').value = camera.id;
+            document.getElementById('editCameraName').value = camera.name;
+            document.getElementById('editCameraArea').value = camera.area;
+            document.getElementById('editCameraResolution').value = camera.resolution;
+            document.getElementById('editCameraStatus').value = camera.status;
+            document.getElementById('editCameraRtsp').value = camera.rtsp || '';
+            openModal('editCameraModal');
+        }
+        
+        function saveEditCamera() {
+            var id = document.getElementById('editCameraId').value;
+            var name = document.getElementById('editCameraName').value;
+            var area = document.getElementById('editCameraArea').value;
+            var resolution = document.getElementById('editCameraResolution').value;
+            var status = document.getElementById('editCameraStatus').value;
+            var rtsp = document.getElementById('editCameraRtsp').value;
+            
+            if (!name || !area || !resolution || !status) {
+                alert('请填写完整信息');
+                return;
+            }
+            
+            var camera = appData.cameras.find(function(c) { return c.id == id; });
+            if (camera) {
+                camera.name = name;
+                camera.area = area;
+                camera.resolution = resolution;
+                camera.status = status;
+                camera.rtsp = rtsp;
+                saveData();
+                renderCameraTable();
+                closeModal('editCameraModal');
+                alert('保存成功');
+            }
+        }
+        
+        // 删除摄像头
+        function deleteCamera(id) {
+            if (!confirm('确定要删除这个摄像头吗？')) return;
+            
+            appData.cameras = appData.cameras.filter(function(c) { return c.id != id; });
+            saveData();
+            renderCameraTable();
+            alert('删除成功');
+        }
+        
+        // 编辑人员
+        function editPerson(id) {
+            var person = appData.persons.find(function(p) { return p.id == id; });
+            if (!person) return;
+            
+            document.getElementById('personId').value = person.id;
+            document.getElementById('personName').value = person.name;
+            document.getElementById('personDept').value = person.dept;
+            document.getElementById('personRole').value = person.role;
+            document.getElementById('personStatus').value = person.status;
+            openModal('personModal');
+        }
+        
+        function savePerson() {
+            var id = document.getElementById('personId').value;
+            var name = document.getElementById('personName').value;
+            var dept = document.getElementById('personDept').value;
+            var role = document.getElementById('personRole').value;
+            var status = document.getElementById('personStatus').value;
+            
+            if (!name || !dept || !role || !status) {
+                alert('请填写完整信息');
+                return;
+            }
+            
+            var person = appData.persons.find(function(p) { return p.id == id; });
+            if (person) {
+                person.name = name;
+                person.dept = dept;
+                person.role = role;
+                person.status = status;
+                saveData();
+                renderPersonTable();
+                closeModal('personModal');
+                alert('保存成功');
+            }
+        }
+        
+        // 渲染人员表格
+        function renderPersonTable() {
+            // 渲染人员管理页面表格
+            var personTbody = document.querySelector('#page-person table tbody');
+            if (personTbody) {
+                var html = '';
+                appData.persons.forEach(function(person) {
+                    var roleClass = person.role === '管理员' ? 'success' : (person.role === '员工' ? 'warning' : 'danger');
+                    var statusClass = person.status === '正常' ? 'success' : (person.status === '临时' ? 'warning' : 'danger');
+                    html += '<tr>';
+                    html += '<td>' + person.id + '</td>';
+                    html += '<td>' + person.name + '</td>';
+                    html += '<td>' + person.dept + '</td>';
+                    html += '<td><span class="tag ' + roleClass + '">' + person.role + '</span></td>';
+                    html += '<td>' + person.registerDate + '</td>';
+                    html += '<td><span class="tag ' + statusClass + '">' + person.status + '</span></td>';
+                    html += '<td>';
+                    html += '<button class="action-btn edit" onclick="editPerson(' + person.id + ')">编辑</button>';
+                    html += '<button class="action-btn delete" onclick="deletePerson(' + person.id + ')">删除</button>';
+                    html += '</td>';
+                    html += '</tr>';
+                });
+                personTbody.innerHTML = html;
+            }
+            
+            // 渲染监控页面的人员列表
+            var monitorPersonTbody = document.querySelector('#page-monitor .table-container table tbody');
+            if (monitorPersonTbody) {
+                var html = '';
+                appData.persons.slice(0, 4).forEach(function(person) {
+                    var roleClass = person.role === '管理员' ? 'success' : (person.role === '员工' ? 'warning' : 'danger');
+                    var statusClass = person.status === '正常' ? 'success' : (person.status === '临时' ? 'warning' : 'danger');
+                    html += '<tr>';
+                    html += '<td>' + person.id + '</td>';
+                    html += '<td>' + person.name + '</td>';
+                    html += '<td>' + person.dept + '</td>';
+                    html += '<td><span class="tag ' + roleClass + '">' + person.role + '</span></td>';
+                    html += '<td>' + person.registerDate + '</td>';
+                    html += '<td><span class="tag ' + statusClass + '">' + person.status + '</span></td>';
+                    html += '<td><button class="action-btn edit" onclick="editPerson(' + person.id + ')">编辑</button></td>';
+                    html += '</tr>';
+                });
+                monitorPersonTbody.innerHTML = html;
+            }
+            
+            // 更新统计
+            document.querySelectorAll('#page-monitor .stat-card .value')[2].textContent = appData.persons.length;
+        }
+        
+        // 删除人员
+        function deletePerson(id) {
+            if (!confirm('确定要删除这个人员吗？')) return;
+            
+            appData.persons = appData.persons.filter(function(p) { return p.id != id; });
+            saveData();
+            renderPersonTable();
+            alert('删除成功');
+        }
+        
+        // 编辑区域
+        function editArea(id) {
+            var area = appData.areas.find(function(a) { return a.id == id; });
+            if (!area) return;
+            
+            document.getElementById('areaId').value = area.id;
+            document.getElementById('areaName').value = area.name;
+            document.getElementById('areaCameraCount').value = area.cameraCount;
+            document.getElementById('areaThreshold').value = area.threshold;
+            document.getElementById('areaStatus').value = area.status;
+            openModal('areaModal');
+        }
+        
+        function saveArea() {
+            var id = document.getElementById('areaId').value;
+            var name = document.getElementById('areaName').value;
+            var cameraCount = document.getElementById('areaCameraCount').value;
+            var threshold = document.getElementById('areaThreshold').value;
+            var status = document.getElementById('areaStatus').value;
+            
+            if (!name || !cameraCount || !threshold || !status) {
+                alert('请填写完整信息');
+                return;
+            }
+            
+            var area = appData.areas.find(function(a) { return a.id == id; });
+            if (area) {
+                area.name = name;
+                area.cameraCount = parseInt(cameraCount);
+                area.threshold = threshold;
+                area.status = status;
+                saveData();
+                renderAreaTable();
+                closeModal('areaModal');
+                alert('保存成功');
+            }
+        }
+        
+        // 渲染区域表格
+        function renderAreaTable() {
+            var tbody = document.querySelector('#page-area table tbody');
+            if (!tbody) return;
+            
+            var html = '';
+            appData.areas.forEach(function(area) {
+                var statusClass = area.status === '启用' ? 'success' : 'danger';
+                html += '<tr>';
+                html += '<td>' + area.name + '</td>';
+                html += '<td>' + area.cameraCount + '</td>';
+                html += '<td>' + area.threshold + '</td>';
+                html += '<td><span class="tag ' + statusClass + '">' + area.status + '</span></td>';
+                html += '<td>';
+                html += '<button class="action-btn edit" onclick="editArea(' + area.id + ')">编辑</button>';
+                html += '<button class="action-btn delete" onclick="deleteArea(' + area.id + ')">删除</button>';
+                html += '</td>';
+                html += '</tr>';
+            });
+            tbody.innerHTML = html;
+            
+            // 更新统计
+            document.querySelectorAll('#page-monitor .stat-card .value')[3].textContent = appData.areas.length;
+        }
+        
+        // 删除区域
+        function deleteArea(id) {
+            if (!confirm('确定要删除这个区域吗？')) return;
+            
+            appData.areas = appData.areas.filter(function(a) { return a.id != id; });
+            saveData();
+            renderAreaTable();
+            alert('删除成功');
+        }
+        
+        // 处理报警
+        function handleAlert(id) {
+            var alert = appData.alerts.find(function(a) { return a.id == id; });
+            if (!alert) return;
+            
+            document.getElementById('alertId').value = alert.id;
+            document.getElementById('alertType').value = alert.type;
+            document.getElementById('alertLocation').value = alert.location;
+            document.getElementById('alertAction').value = '';
+            document.getElementById('alertRemark').value = '';
+            openModal('alertModal');
+        }
+        
+        function saveAlert() {
+            var id = document.getElementById('alertId').value;
+            var action = document.getElementById('alertAction').value;
+            var remark = document.getElementById('alertRemark').value;
+            
+            if (!action) {
+                alert('请选择处理方式');
+                return;
+            }
+            
+            var alert = appData.alerts.find(function(a) { return a.id == id; });
+            if (alert) {
+                alert.status = '已处理';
+                alert.action = action;
+                alert.remark = remark;
+                saveData();
+                renderAlertTable();
+                closeModal('alertModal');
+                alert('处理成功');
+            }
+        }
+        
+        // 渲染报警表格
+        function renderAlertTable() {
+            var tbody = document.querySelector('#page-alert table tbody');
+            if (!tbody) return;
+            
+            var html = '';
+            appData.alerts.forEach(function(alert) {
+                var typeClass = alert.type === '闯入' ? 'danger' : (alert.type === '可疑徘徊' || alert.type === '遗留物品' ? 'warning' : 'info');
+                var statusClass = alert.status === '未处理' ? 'warning' : 'success';
+                html += '<tr>';
+                html += '<td>' + alert.time + '</td>';
+                html += '<td><span class="tag ' + typeClass + '">' + alert.type + '</span></td>';
+                html += '<td>' + alert.location + '</td>';
+                html += '<td><span class="tag ' + statusClass + '">' + alert.status + '</span></td>';
+                html += '<td>';
+                if (alert.status === '未处理') {
+                    html += '<button class="action-btn handle" onclick="handleAlert(' + alert.id + ')">处理</button>';
+                } else {
+                    html += '<span style="color: #8b949e;">' + alert.action + '</span>';
+                }
+                html += '</td>';
+                html += '</tr>';
+            });
+            tbody.innerHTML = html;
+            
+            // 更新统计
+            var unprocessedCount = appData.alerts.filter(function(a) { return a.status === '未处理'; }).length;
+            document.querySelectorAll('#page-alert .stat-card .value')[1].textContent = unprocessedCount;
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            renderCameraTable();
+            renderPersonTable();
+            renderAreaTable();
+            renderAlertTable();
+            loadFaceDbList();
+        });
+
+        // 人脸录入相关函数
+        let faceBase64Image = '';
+
+        // 图片预览
+        document.getElementById('faceImageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    faceBase64Image = e.target.result;
+                    document.getElementById('facePreviewImg').src = faceBase64Image;
+                    document.getElementById('facePreviewImg').style.display = 'block';
+                    document.getElementById('facePlaceholder').style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // 提交人脸注册
+        async function submitFaceRegistration() {
+            const name = document.getElementById('facePersonName').value;
+            const permissionLevel = parseInt(document.getElementById('facePermissionLevel').value);
+            
+            if (!name) {
+                alert('请输入人员姓名');
+                return;
+            }
+            if (!faceBase64Image) {
+                alert('请上传人脸照片');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/v1/persons/register-face', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        person_id: '',  // 留空由后端自动生成编号 F000001, F000002...
+                        name: name,
+                        image: faceBase64Image,
+                        permission_level: permissionLevel
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.code === 0) {
+                    const assignedId = result.data && result.data.person_id ? result.data.person_id : '';
+                    alert(assignedId ? `人脸录入成功！编号: ${assignedId}` : '人脸录入成功！');
+                    // 重置表单
+                    document.getElementById('facePersonName').value = '';
+                    document.getElementById('facePermissionLevel').value = '1';
+                    faceBase64Image = '';
+                    document.getElementById('facePreviewImg').style.display = 'none';
+                    document.getElementById('facePlaceholder').style.display = 'block';
+                    // 刷新列表
+                    loadFaceDbList();
+                } else {
+                    alert('录入失败: ' + result.message);
+                }
+            } catch (error) {
+                alert('请求失败: ' + error.message);
+            }
+        }
+
+        // 加载已录入人脸列表
+        var facePermEditPersonId = null;
+
+        function showFacePermissionModal(personId, name, currentLevel) {
+            facePermEditPersonId = personId;
+            var permissionNames = ['访客', '员工', '经理', '管理员'];
+            document.getElementById('facePermModalTitle').textContent = '修改权限';
+            document.getElementById('facePermCurrentHint').textContent =
+                '人员：' + name + '　当前权限：' + (permissionNames[currentLevel] || '未知');
+            openModal('facePermissionModal');
+        }
+
+        async function applyFacePermission(level) {
+            if (!facePermEditPersonId) return;
+            try {
+                var response = await fetch('/api/v1/persons/' + encodeURIComponent(facePermEditPersonId) + '/permission', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ permission_level: level })
+                });
+                var result = await response.json();
+                if (result.code === 0) {
+                    alert('权限修改成功');
+                    closeModal('facePermissionModal');
+                    facePermEditPersonId = null;
+                    loadFaceDbList();
+                } else {
+                    alert('修改失败: ' + result.message);
+                }
+            } catch (e) {
+                alert('请求失败: ' + e.message);
+            }
+        }
+
+        async function loadFaceDbList() {
+            try {
+                const response = await fetch('/api/v1/persons/face-db');
+                const result = await response.json();
+                
+                const tbody = document.getElementById('faceDbList');
+                if (result.code === 0 && result.data.items && result.data.items.length > 0) {
+                    const permissionNames = ['访客', '员工', '经理', '管理员'];
+                    const permissionColors = ['secondary', 'primary', 'warning', 'danger'];
+                    tbody.innerHTML = result.data.items.map(function(item) {
+                        var pl = item.permission_level;
+                        if (pl === undefined || pl === null) pl = 1;
+                        var onclickEdit = "showFacePermissionModal('" + String(item.person_id).replace(/'/g, "\\'") + "', '" + String(item.name).replace(/'/g, "\\'") + "', " + Number(pl) + ")";
+                        return (
+                            '<tr>' +
+                            '<td><code>' + item.person_id + '</code></td>' +
+                            '<td>' + String(item.name).replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</td>' +
+                            '<td><span class="tag ' + (permissionColors[pl] || 'secondary') + '">' + (permissionNames[pl] || '未知') + '</span></td>' +
+                            '<td>' +
+                            '<button type="button" class="action-btn edit" onclick="' + onclickEdit + '">修改权限</button> ' +
+                            '<button type="button" class="action-btn delete" onclick="deleteFaceFromDb(\'' + String(item.person_id).replace(/'/g, "\\'") + '\')">删除</button>' +
+                            '</td>' +
+                            '</tr>'
+                        );
+                    }).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #8b949e;">暂无数据</td></tr>';
+                }
+            } catch (error) {
+                console.error('Load face list error:', error);
+            }
+        }
+
+        // 删除人脸
+        async function deleteFaceFromDb(personId) {
+            if (!confirm('确定要删除该人员的人脸信息吗？')) return;
+            
+            try {
+                const response = await fetch('/api/v1/persons/' + encodeURIComponent(personId) + '/face', {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+                
+                if (result.code === 0) {
+                    alert('删除成功');
+                    loadFaceDbList();
+                } else {
+                    alert('删除失败: ' + result.message);
+                }
+            } catch (error) {
+                alert('请求失败: ' + error.message);
+            }
+        }
+
+        // 图片分析测试
+        async function analyzeTestImage() {
+            const fileInput = document.getElementById('testImageInput');
+            const areaId = document.getElementById('testAreaId').value;
+            const resultPanel = document.getElementById('testResultPanel');
+            
+            if (!fileInput.files || !fileInput.files[0]) {
+                alert('请先选择测试图片');
+                return;
+            }
+            
+            // 显示加载状态
+            resultPanel.innerHTML = '<div style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin"></i> 分析中...</div>';
+            
+            try {
+                // 转换为Base64
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    const base64Image = e.target.result;
+                    
+                    try {
+                        const response = await fetch('/api/v1/analyze/image', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({
+                                image: base64Image,
+                                area_id: areaId
+                            })
+                        });
+                        
+                        const result = await response.json();
+                        
+                        if (result.code === 0) {
+                            // 显示分析结果：先显示带标注的图片，再显示详情
+                            const data = result.data;
+                            let html = '<div style="color: #c9d1d9;">';
+                            html += '<h5 style="margin-bottom: 15px;"><i class="fas fa-chart-bar"></i> 分析结果</h5>';
+                            
+                            // 带标注的图片（绿框=在库，红框=不存在于数据库）
+                            if (data.annotated_image) {
+                                html += '<div style="margin-bottom: 15px;"><strong>识别图：</strong></div>';
+                                html += '<div style="margin-bottom: 15px;"><img src="' + data.annotated_image + '" style="max-width: 100%; max-height: 400px; border-radius: 8px; border: 1px solid #30363d;"></div>';
+                            }
+                            
+                            // 识别详情（不展示人脸检测数、未授权统计）
+                            if (data.faces && data.faces.length > 0) {
+                                html += '<div style="margin-bottom: 15px;"><strong>识别详情:</strong></div>';
+                                html += '<table style="width: 100%; font-size: 12px;">';
+                                html += '<tr style="color: #8b949e;"><th>姓名</th><th>当前权限</th><th>所需权限</th><th>区域</th><th>状态</th></tr>';
+                                
+                                data.faces.forEach(function(face) {
+                                    const statusColor = face.authorized ? '#3fb950' : '#f85149';
+                                    const statusText = face.authorized ? '通过' : '拒绝';
+                                    const permName = face.permission_name || (face.in_db ? '员工' : '未注册');
+                                    const reqName = face.required_level !== undefined ? ({0:'访客',1:'员工',2:'经理',3:'管理员'}[face.required_level]||'Lv'+face.required_level) : '-';
+                                    const areaN = face.area_name || '-';
+                                    const nameCell = face.in_db ? ('<span style="color: #3fb950;">' + face.name + '</span>') : '<span style="color: #f85149;">未注册</span>';
+                                    html += '<tr>';
+                                    html += '<td>' + nameCell + '</td>';
+                                    html += '<td>' + permName + '</td>';
+                                    html += '<td>' + reqName + '</td>';
+                                    html += '<td>' + areaN + '</td>';
+                                    html += '<td style="color: ' + statusColor + ';">' + statusText + '</td>';
+                                    html += '</tr>';
+                                });
+                                html += '</table>';
+                            }
+                            
+                            // 报警：以 faces 为准判定异常（未注册 / 级别不足），不依赖后端 alerts
+                            const faces = data.faces || [];
+                            const notReg = faces.filter(function(f) { return !f.in_db; }).length;
+                            const insufficient = faces.filter(function(f) { return f.in_db && !f.authorized; }).length;
+                            let alertsToShow = data.alerts || [];
+                            if (faces.length > 0 && (notReg > 0 || insufficient > 0)) {
+                                alertsToShow = [];
+                                if (notReg > 0) alertsToShow.push({ message: '发现异常：' + notReg + ' 人未注册' });
+                                // 显示具体权限不足的人员
+                                faces.filter(function(f) { return f.in_db && !f.authorized; }).forEach(function(f) {
+                                    alertsToShow.push({ message: f.name + '：' + (f.permission_reason || '权限不足') });
+                                });
+                            }
+                            if (alertsToShow.length > 0) {
+                                html += '<div style="margin-top: 15px; padding: 10px; background: #f8514920; border-radius: 4px;">';
+                                html += '<strong style="color: #f85149;"><i class="fas fa-exclamation-triangle"></i> 报警:</strong><br>';
+                                alertsToShow.forEach(function(alert) {
+                                    html += '- ' + (alert.message || alert || '') + '<br>';
+                                });
+                                html += '</div>';
+                            } else {
+                                html += '<div style="margin-top: 15px; padding: 10px; background: #3fb95020; border-radius: 4px; color: #3fb950;">';
+                                html += '<i class="fas fa-check-circle"></i> 未发现异常';
+                                html += '</div>';
+                            }
+                            
+                            html += '</div>';
+                            resultPanel.innerHTML = html;
+                        } else {
+                            resultPanel.innerHTML = '<div style="color: #f85149;">分析失败: ' + result.message + '</div>';
+                        }
+                    } catch (error) {
+                        resultPanel.innerHTML = '<div style="color: #f85149;">请求失败: ' + error.message + '</div>';
+                    }
+                };
+                reader.readAsDataURL(file);
+                
+            } catch (error) {
+                resultPanel.innerHTML = '<div style="color: #f85149;">错误: ' + error.message + '</div>';
+            }
+        }
+
+        // 视频行人监测：上传视频 -> 异步处理（跟踪框+速度标注）-> 轮询进度 -> 前端播放
+        var _videoMonitorPollTimer = null;
+
+        async function processVideoMonitor() {
+            const fileInput = document.getElementById('videoMonitorInput');
+            const placeholder = document.getElementById('videoMonitorPlaceholder');
+            const videoPlayer = document.getElementById('videoMonitorVideo');
+            const videoPlayerWrap = document.getElementById('videoMonitorPlayer');
+            const btn = document.getElementById('videoMonitorBtn');
+            const progressDiv = document.getElementById('videoMonitorProgress');
+            const errorDiv = document.getElementById('videoMonitorError');
+
+            if (!fileInput.files || !fileInput.files[0]) {
+                alert('请先选择视频文件');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            formData.append('video', file);
+
+            // 停止之前的轮询
+            if (_videoMonitorPollTimer) {
+                clearInterval(_videoMonitorPollTimer);
+                _videoMonitorPollTimer = null;
+            }
+
+            btn.disabled = true;
+            errorDiv.style.display = 'none';
+            videoPlayerWrap.style.display = 'none';
+            progressDiv.style.display = 'block';
+            placeholder.style.display = 'block';
+            placeholder.innerHTML = '<div style="text-align: center; padding: 30px;"><i class="fas fa-spinner fa-spin" style="font-size: 24px;"></i><br><br>正在上传视频...</div>';
+
+            // 更新进度条
+            function setProgress(pct, msg) {
+                const bar = document.getElementById('videoMonitorProgressBar');
+                const text = document.getElementById('videoMonitorProgressText');
+                const msgEl = document.getElementById('videoMonitorProgressMsg');
+                bar.style.width = pct + '%';
+                text.textContent = pct + '%';
+                if (msg) msgEl.textContent = msg;
+            }
+
+            setProgress(0, '正在上传...');
+
+            try {
+                const response = await fetch('/api/v1/video-monitor/process', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+
+                if (result.code !== 0) {
+                    placeholder.innerHTML = '<div style="color: #f85149; text-align: center; padding: 20px;">上传失败: ' + (result.message || '未知错误') + '</div>';
+                    errorDiv.textContent = result.message || '上传失败';
+                    errorDiv.style.display = 'block';
+                    progressDiv.style.display = 'none';
+                    btn.disabled = false;
+                    return;
+                }
+
+                const taskId = result.data.task_id;
+                placeholder.innerHTML = '<div style="text-align: center; padding: 30px;"><i class="fas fa-spinner fa-spin" style="font-size: 24px;"></i><br><br>正在处理视频，为每个人物添加跟踪框与速度标注...</div>';
+                setProgress(0, '处理中...');
+
+                // 轮询进度
+                _videoMonitorPollTimer = setInterval(async function() {
+                    try {
+                        const res = await fetch('/api/v1/video-monitor/progress/' + taskId);
+                        const data = await res.json();
+                        if (data.code !== 0 || !data.data) return;
+
+                        const task = data.data;
+                        const pct = task.progress || 0;
+                        const msg = task.message || '';
+
+                        setProgress(pct, msg);
+
+                        if (task.status === 'completed') {
+                            clearInterval(_videoMonitorPollTimer);
+                            _videoMonitorPollTimer = null;
+
+                            const resultData = task.result || {};
+                            let baseUrl = (resultData.output_url || '').startsWith('/') || (resultData.output_url || '').startsWith('http') ? resultData.output_url : '/' + (resultData.output_url || '');
+                            if (baseUrl.startsWith('/') && window.location.origin && window.location.origin !== 'null') {
+                                baseUrl = window.location.origin + baseUrl;
+                            }
+                            const videoUrl = baseUrl + (baseUrl.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+                            const downloadUrl = baseUrl + (baseUrl.indexOf('?') >= 0 ? '&' : '?') + 'download=1';
+                            const fallbackDiv = document.getElementById('videoMonitorFallback');
+                            const downloadLink = document.getElementById('videoMonitorDownload');
+                            fallbackDiv.style.display = 'none';
+                            downloadLink.href = downloadUrl;
+                            downloadLink.download = 'tracked_' + (resultData.task_id || '') + '.mp4';
+                            downloadLink.style.display = 'inline';
+                            videoPlayer.onerror = function() {
+                                fallbackDiv.style.display = 'block';
+                            };
+                            videoPlayer.src = videoUrl;
+                            placeholder.style.display = 'none';
+                            progressDiv.style.display = 'none';
+                            videoPlayerWrap.style.display = 'block';
+                            btn.disabled = false;
+
+                        } else if (task.status === 'failed') {
+                            clearInterval(_videoMonitorPollTimer);
+                            _videoMonitorPollTimer = null;
+                            placeholder.innerHTML = '<div style="color: #f85149; text-align: center; padding: 20px;">处理失败: ' + (task.error || task.message || '未知错误') + '</div>';
+                            errorDiv.textContent = task.error || task.message || '处理失败';
+                            errorDiv.style.display = 'block';
+                            progressDiv.style.display = 'none';
+                            btn.disabled = false;
+                        }
+                    } catch (err) {
+                        // 轮询网络错误，忽略继续
+                        console.error('进度轮询错误:', err);
+                    }
+                }, 1000);
+
+            } catch (error) {
+                placeholder.innerHTML = '<div style="color: #f85149; text-align: center; padding: 20px;">请求失败: ' + error.message + '</div>';
+                placeholder.style.display = 'block';
+                errorDiv.textContent = error.message;
+                errorDiv.style.display = 'block';
+                progressDiv.style.display = 'none';
+                btn.disabled = false;
+            }
+        }
+
+        var _videoRealtimeInterval = 1000; // ms
+        var _videoRealtimeTimerId = null;
+        var _videoRealtimeResultHistory = [];
+        var _videoRealtimeAreaId = 'entrance';
+        var _videoRealtimeVideo = null;
+
+        function onVideoFileSelected() {
+            var fileInput = document.getElementById('testVideoInput');
+            var player = document.getElementById('videoRealtimePlayer');
+            var placeholder = document.getElementById('videoRealtimePlaceholder');
+            var resultPanel = document.getElementById('videoRealtimeResult');
+            var statusDiv = document.getElementById('videoRealtimeStatus');
+
+            if (!fileInput.files || !fileInput.files[0]) return;
+
+            _stopVideoRealtime();
+
+            var url = URL.createObjectURL(fileInput.files[0]);
+            _videoRealtimeVideo = document.getElementById('videoRealtimeVideo');
+            _videoRealtimeVideo.src = url;
+            player.style.display = 'block';
+            placeholder.style.display = 'none';
+
+            _videoRealtimeAreaId = document.getElementById('testVideoAreaId').value;
+            _videoRealtimeInterval = parseFloat(document.getElementById('videoSampleInterval').value) * 1000;
+            _videoRealtimeResultHistory = [];
+            resultPanel.innerHTML = '<div style="color:#8b949e;text-align:center;padding:40px 0;">开始播放视频后将自动检测</div>';
+            statusDiv.textContent = '';
+        }
+
+        document.getElementById('testVideoInput').addEventListener('change', onVideoFileSelected);
+        document.getElementById('testVideoAreaId').addEventListener('change', function() {
+            _videoRealtimeAreaId = this.value;
+        });
+        document.getElementById('videoSampleInterval').addEventListener('change', function() {
+            _videoRealtimeInterval = parseFloat(this.value) * 1000;
+        });
+
+        function _stopVideoRealtime() {
+            if (_videoRealtimeTimerId !== null) {
+                clearTimeout(_videoRealtimeTimerId);
+                _videoRealtimeTimerId = null;
+            }
+        }
+
+        function _onVideoPlay() {
+            _videoRealtimeResultHistory = [];
+            _scheduleNextAnalyze();
+        }
+
+        function _onVideoPause() {
+            _stopVideoRealtime();
+            var statusDiv = document.getElementById('videoRealtimeStatus');
+            statusDiv.textContent = '⏸ 已暂停';
+        }
+
+        function _onVideoEnded() {
+            _stopVideoRealtime();
+            _renderRealtimeSummary();
+        }
+
+        function _scheduleNextAnalyze() {
+            if (!_videoRealtimeVideo || _videoRealtimeVideo.paused || _videoRealtimeVideo.ended) return;
+            _videoRealtimeTimerId = setTimeout(function() {
+                _captureAndAnalyze();
+            }, _videoRealtimeInterval);
+        }
+
+        function _captureAndAnalyze() {
+            if (!_videoRealtimeVideo || _videoRealtimeVideo.paused || _videoRealtimeVideo.ended) return;
+            var video = _videoRealtimeVideo;
+            var currentTime = video.currentTime;
+            var statusDiv = document.getElementById('videoRealtimeStatus');
+            statusDiv.textContent = '⏱ ' + currentTime.toFixed(1) + 's 检测中...';
+
+            var canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            var base64 = canvas.toDataURL('image/jpeg', 0.8);
+
+            fetch('/api/v1/analyze/image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: base64, area_id: _videoRealtimeAreaId })
+            }).then(function(resp) { return resp.json(); }).then(function(result) {
+                _handleFrameResult(currentTime, result);
+                statusDiv.textContent = '⏱ ' + currentTime.toFixed(1) + 's ✓';
+                _scheduleNextAnalyze();
+            }).catch(function(e) {
+                console.error('Frame error:', e);
+                statusDiv.textContent = '⚠ 网络异常 at ' + currentTime.toFixed(1) + 's';
+                _scheduleNextAnalyze();
+            });
+        }
+
+        function _handleFrameResult(timeSec, result) {
+            var fr = { time: timeSec, detected: 0, authorized: 0, unauthorized: 0, notInDb: 0, faces: [] };
+            if (result.code === 0 && result.data && result.data.faces) {
+                var faces = result.data.faces;
+                fr.detected = faces.length;
+                fr.faces = faces;
+                for (var k = 0; k < faces.length; k++) {
+                    if (!faces[k].in_db) {
+                        fr.notInDb++;
+                    } else if (faces[k].authorized) {
+                        fr.authorized++;
+                    } else {
+                        fr.unauthorized++;
+                    }
+                }
+            }
+            _videoRealtimeResultHistory.push(fr);
+            _renderRealtimeResult(fr);
+        }
+
+        function _renderRealtimeResult(fr) {
+            var resultPanel = document.getElementById('videoRealtimeResult');
+            var hasAlert = fr.notInDb > 0 || fr.unauthorized > 0;
+
+            var html = '';
+            for (var i = _videoRealtimeResultHistory.length - 1; i >= 0; i--) {
+                var r = _videoRealtimeResultHistory[i];
+                var alert = r.notInDb > 0 || r.unauthorized > 0;
+                var borderColor = alert ? '#f85149' : '#3fb950';
+                html = _buildFrameCard(r, alert) + html;
+            }
+            resultPanel.innerHTML = html;
+            resultPanel.scrollTop = 0;
+        }
+
+        function _buildFrameCard(fr, hasAlert) {
+            var borderColor = hasAlert ? '#f85149' : '#30363d';
+            var headerBg = hasAlert ? '#f8514915' : '#21262d';
+            var headerColor = hasAlert ? '#f85149' : '#c9d1d9';
+            var permissionNames = ['访客', '员工', '经理', '管理员'];
+
+            var html = '<div style="background:#161b22;border:1px solid ' + borderColor + ';border-radius:6px;margin-bottom:8px;overflow:hidden;">';
+            html += '<div style="background:' + headerBg + ';padding:6px 10px;display:flex;justify-content:space-between;align-items:center;">';
+            html += '<span style="color:' + headerColor + ';font-size:12px;font-weight:500;">⏱ ' + fr.time.toFixed(1) + 's</span>';
+            if (fr.detected === 0) {
+                html += '<span style="color:#8b949e;font-size:11px;">无人脸</span>';
+            } else {
+                html += '<span style="color:#3fb950;font-size:11px;">' + fr.authorized + ' 授权</span>';
+                if (fr.unauthorized > 0) html += ' <span style="color:#d29922;font-size:11px;">' + fr.unauthorized + ' 权限不足</span>';
+                if (fr.notInDb > 0) html += ' <span style="color:#f85149;font-size:11px;">' + fr.notInDb + ' 未注册</span>';
+            }
+            html += '</div>';
+
+            if (fr.detected > 0 && fr.faces.length > 0) {
+                html += '<table style="width:100%;font-size:11px;border-collapse:collapse;">';
+                html += '<tr style="color:#8b949e;border-bottom:1px solid #21262d;">';
+                html += '<th style="padding:4px 8px;text-align:left;">姓名</th>';
+                html += '<th style="padding:4px 8px;text-align:center;">相似度</th>';
+                html += '<th style="padding:4px 8px;text-align:center;">状态</th>';
+                html += '</tr>';
+                for (var k = 0; k < fr.faces.length; k++) {
+                    var face = fr.faces[k];
+                    var rowBg = '';
+                    var statusText, statusColor;
+                    if (!face.in_db) {
+                        statusText = '未注册';
+                        statusColor = '#f85149';
+                        rowBg = '#f8514910';
+                    } else if (face.authorized) {
+                        statusText = '已授权';
+                        statusColor = '#3fb950';
+                        rowBg = '#3fb95010';
+                    } else {
+                        var lvl = face.permission_level;
+                        var reqLvl = face.required_level;
+                        var permLabel = permissionNames[lvl] || ('Lv'+lvl);
+                        var reqLabel = permissionNames[reqLvl] || ('Lv'+reqLvl);
+                        statusText = '权限不足 (' + permLabel + ' → 需' + reqLabel + ')';
+                        statusColor = '#d29922';
+                        rowBg = '#d2992210';
+                    }
+                    html += '<tr style="background:' + rowBg + ';border-bottom:1px solid #21262d;">';
+                    html += '<td style="padding:4px 8px;">' + (face.name || '未知') + '</td>';
+                    html += '<td style="padding:4px 8px;text-align:center;">' + ((face.similarity || 0) * 100).toFixed(1) + '%</td>';
+                    html += '<td style="padding:4px 8px;text-align:center;color:' + statusColor + ';">' + statusText + '</td>';
+                    html += '</tr>';
+                }
+                html += '</table>';
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function _renderRealtimeSummary() {
+            var totalAuthorized = 0, totalUnauthorized = 0, totalNotInDb = 0, totalFrames = _videoRealtimeResultHistory.length;
+            for (var i = 0; i < _videoRealtimeResultHistory.length; i++) {
+                var r = _videoRealtimeResultHistory[i];
+                totalAuthorized += r.authorized;
+                totalUnauthorized += r.unauthorized;
+                totalNotInDb += r.notInDb;
+            }
+            var hasAlert = totalNotInDb > 0 || totalUnauthorized > 0;
+            var resultPanel = document.getElementById('videoRealtimeResult');
+            var statusDiv = document.getElementById('videoRealtimeStatus');
+            statusDiv.textContent = '分析完成，共 ' + totalFrames + ' 帧';
+
+            var html = '';
+            if (hasAlert) {
+                html += '<div style="background:#f8514920;border:1px solid #f85149;border-radius:6px;padding:10px 12px;margin-bottom:10px;">';
+                html += '<strong style="color:#f85149;font-size:13px;"><i class="fas fa-exclamation-triangle"></i> 检测到异常</strong><br>';
+                if (totalNotInDb > 0) html += '<span style="color:#c9d1d9;font-size:12px;">• ' + totalNotInDb + ' 次发现未注册人员</span><br>';
+                if (totalUnauthorized > 0) html += '<span style="color:#c9d1d9;font-size:12px;">• ' + totalUnauthorized + ' 次发现权限级别不足</span>';
+                html += '</div>';
+            } else {
+                html += '<div style="background:#3fb95020;border:1px solid #3fb950;border-radius:6px;padding:10px 12px;margin-bottom:10px;color:#3fb950;font-size:13px;">';
+                html += '<i class="fas fa-check-circle"></i> 所有帧均未发现异常';
+                html += '</div>';
+            }
+
+            // 追加历史帧
+            for (var j = 0; j < _videoRealtimeResultHistory.length; j++) {
+                var rj = _videoRealtimeResultHistory[j];
+                var alertj = rj.notInDb > 0 || rj.unauthorized > 0;
+                html = _buildFrameCard(rj, alertj) + html;
+            }
+            resultPanel.innerHTML = html;
+            resultPanel.scrollTop = 0;
+        }
+
+        // 视频播放/暂停时启动或停止实时检测（直接用 play/pause/ended，不再依赖 timeupdate）
+        document.getElementById('videoRealtimeVideo').addEventListener('play', _onVideoPlay);
+        document.getElementById('videoRealtimeVideo').addEventListener('pause', _onVideoPause);
+        document.getElementById('videoRealtimeVideo').addEventListener('ended', _onVideoEnded);
+
+        // ==================== 3D建筑模型 ====================
+        var _building3dInitialized = false;
+        var _building3dRenderer = null;
+        var _building3dScene = null;
+        var _building3dCamera3d = null;
+        var _building3dControls = null;
+        var _building3dAnimId = null;
+        var _cameraMeshes = [];  // 摄像头标记的mesh列表
+
+        // 摄像头数据：每个对应建筑中的一个摄像头位置
+        var _cameras3d = [
+            { id: 1, name: '南大门',     floor: 0, x:  0,   z:  12,  online: true,  area: '园区大门', rtsp: '' },
+            { id: 2, name: '北大门',     floor: 0, x:  0,   z: -12,  online: true,  area: '园区大门', rtsp: '' },
+            { id: 3, name: '东门岗',     floor: 0, x:  12,  z:  0,   online: true,  area: '园区大门', rtsp: '' },
+            { id: 4, name: '西门岗',     floor: 0, x: -12,  z:  0,   online: false, area: '园区大门', rtsp: '' },
+            { id: 5, name: '1F大厅',    floor: 0, x:  0,   z:  0,   online: true,  area: '办公楼大厅', rtsp: '' },
+            { id: 6, name: '1F走廊',    floor: 0, x:  5,   z:  0,   online: true,  area: '办公楼大厅', rtsp: '' },
+            { id: 7, name: '2F走廊',    floor: 1, x: -5,  z:  0,   online: true,  area: '办公楼大厅', rtsp: '' },
+            { id: 8, name: '2F办公区',  floor: 1, x:  3,   z:  4,   online: true,  area: '办公楼大厅', rtsp: '' },
+            { id: 9, name: '3F会议室',  floor: 2, x:  0,   z: -4,  online: true,  area: '办公楼大厅', rtsp: '' },
+            { id: 10, name: '仓库入口', floor: 0, x:  8,   z:  8,   online: true,  area: '仓库区域', rtsp: '' },
+        ];
+
+        function initBuilding3d() {
+            if (_building3dInitialized) return;
+            _building3dInitialized = true;
+
+            var canvas = document.getElementById('building3dCanvas');
+            var container = canvas.parentElement;
+            var w = container.clientWidth;
+            var h = container.clientHeight;
+
+            // 场景
+            var scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0d1117);
+            scene.fog = new THREE.FogExp2(0x0d1117, 0.012);
+            _building3dScene = scene;
+
+            // 相机
+            var camera = new THREE.PerspectiveCamera(50, w / h, 0.1, 1000);
+            camera.position.set(25, 20, 25);
+            camera.lookAt(0, 3, 0);
+            _building3dCamera3d = camera;
+
+            // 渲染器
+            var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            _building3dRenderer = renderer;
+
+            // 控制器
+            var controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.08;
+            controls.minDistance = 10;
+            controls.maxDistance = 60;
+            controls.maxPolarAngle = Math.PI / 2.1;
+            controls.target.set(0, 3, 0);
+            _building3dControls = controls;
+
+            // 灯光
+            var ambientLight = new THREE.AmbientLight(0x404060, 0.6);
+            scene.add(ambientLight);
+
+            var dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(15, 25, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 80;
+            dirLight.shadow.camera.left = -25;
+            dirLight.shadow.camera.right = 25;
+            dirLight.shadow.camera.top = 25;
+            dirLight.shadow.camera.bottom = -25;
+            scene.add(dirLight);
+
+            var pointLight = new THREE.PointLight(0x00d2ff, 0.4, 40);
+            pointLight.position.set(0, 12, 0);
+            scene.add(pointLight);
+
+            // 地面
+            var groundGeo = new THREE.PlaneGeometry(60, 60);
+            var groundMat = new THREE.MeshStandardMaterial({ color: 0x1a2332, roughness: 0.9 });
+            var ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // 网格线
+            var gridHelper = new THREE.GridHelper(60, 30, 0x30363d, 0x21262d);
+            gridHelper.position.y = 0.01;
+            scene.add(gridHelper);
+
+            // ---- 建筑主体 ----
+            var floorHeight = 4;
+            var buildingW = 16;
+            var buildingD = 12;
+
+            for (var f = 0; f < 3; f++) {
+                var baseY = f * floorHeight;
+
+                // 楼层主体
+                var floorGeo = new THREE.BoxGeometry(buildingW, floorHeight - 0.3, buildingD);
+                var floorMat = new THREE.MeshStandardMaterial({
+                    color: f === 0 ? 0x2d333b : (f === 1 ? 0x333a44 : 0x39414d),
+                    roughness: 0.7,
+                    metalness: 0.1,
+                    transparent: true,
+                    opacity: 0.88,
+                });
+                var floorMesh = new THREE.Mesh(floorGeo, floorMat);
+                floorMesh.position.set(0, baseY + floorHeight / 2, 0);
+                floorMesh.castShadow = true;
+                floorMesh.receiveShadow = true;
+                scene.add(floorMesh);
+
+                // 窗户 (每面墙6个窗)
+                var winMat = new THREE.MeshStandardMaterial({
+                    color: 0x58a6ff,
+                    emissive: 0x1a3a5c,
+                    emissiveIntensity: 0.3,
+                    roughness: 0.2,
+                    metalness: 0.8,
+                    transparent: true,
+                    opacity: 0.7,
+                });
+
+                // 前后墙
+                for (var side = -1; side <= 1; side += 2) {
+                    for (var wi = 0; wi < 5; wi++) {
+                        var winGeo = new THREE.PlaneGeometry(1.8, 1.4);
+                        var winMesh = new THREE.Mesh(winGeo, winMat);
+                        winMesh.position.set(
+                            -6.4 + wi * 3.2,
+                            baseY + floorHeight / 2 + 0.5,
+                            side * (buildingD / 2 + 0.01)
+                        );
+                        if (side < 0) winMesh.rotation.y = Math.PI;
+                        scene.add(winMesh);
+                    }
+                }
+
+                // 左右墙
+                for (var side = -1; side <= 1; side += 2) {
+                    for (var wi = 0; wi < 3; wi++) {
+                        var winGeo = new THREE.PlaneGeometry(1.8, 1.4);
+                        var winMesh = new THREE.Mesh(winGeo, winMat);
+                        winMesh.position.set(
+                            side * (buildingW / 2 + 0.01),
+                            baseY + floorHeight / 2 + 0.5,
+                            -3.2 + wi * 3.2
+                        );
+                        winMesh.rotation.y = side * Math.PI / 2;
+                        scene.add(winMesh);
+                    }
+                }
+
+                // 楼板边缘线
+                var edgeGeo = new THREE.EdgesGeometry(floorGeo);
+                var edgeMat = new THREE.LineBasicMaterial({ color: 0x00d2ff, transparent: true, opacity: 0.3 });
+                var edgeMesh = new THREE.LineSegments(edgeGeo, edgeMat);
+                edgeMesh.position.copy(floorMesh.position);
+                scene.add(edgeMesh);
+
+                // 楼层标签
+                addFloorLabel(f, baseY + floorHeight / 2);
+            }
+
+            // 屋顶
+            var roofGeo = new THREE.BoxGeometry(buildingW + 0.5, 0.4, buildingD + 0.5);
+            var roofMat = new THREE.MeshStandardMaterial({ color: 0x3a424e, roughness: 0.6 });
+            var roof = new THREE.Mesh(roofGeo, roofMat);
+            roof.position.set(0, 3 * floorHeight + 0.2, 0);
+            roof.castShadow = true;
+            scene.add(roof);
+
+            // ---- 附属建筑 (仓库) ----
+            var warehouseGeo = new THREE.BoxGeometry(8, 3.5, 6);
+            var warehouseMat = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.8, transparent: true, opacity: 0.85 });
+            var warehouse = new THREE.Mesh(warehouseGeo, warehouseMat);
+            warehouse.position.set(8, 1.75, 8);
+            warehouse.castShadow = true;
+            warehouse.receiveShadow = true;
+            scene.add(warehouse);
+
+            var whEdgeGeo = new THREE.EdgesGeometry(warehouseGeo);
+            var whEdgeMesh = new THREE.LineSegments(whEdgeGeo, new THREE.LineBasicMaterial({ color: 0x00d2ff, transparent: true, opacity: 0.2 }));
+            whEdgeMesh.position.copy(warehouse.position);
+            scene.add(whEdgeMesh);
+
+            // 仓库标签
+            addTextSprite('仓库', 8, 4.5, 8, 0.8, '#d29922');
+
+            // ---- 围墙 ----
+            var wallMat = new THREE.MeshStandardMaterial({ color: 0x30363d, roughness: 0.9 });
+            // 南墙（留门）
+            addWall(scene, wallMat, -10, 0.8, 13, 0.4, 1.6, 20);
+            addWall(scene, wallMat, 10, 0.8, 13, 0.4, 1.6, 20);
+            // 北墙
+            addWall(scene, wallMat, 0, 0.8, -13, 20.4, 1.6, 0.4);
+            // 东墙（留门）
+            addWall(scene, wallMat, 13, 0.8, -5, 0.4, 1.6, 15);
+            addWall(scene, wallMat, 13, 0.8, 8, 0.4, 1.6, 9);
+            // 西墙
+            addWall(scene, wallMat, -13, 0.8, 0, 0.4, 1.6, 26);
+
+            // 大门标记
+            addTextSprite('南门', 0, 3, 13.5, 0.7, '#3fb950');
+            addTextSprite('北门', 0, 3, -13.5, 0.7, '#3fb950');
+            addTextSprite('东门', 13.5, 3, 1.5, 0.7, '#3fb950');
+
+            // ---- 摄像头标记 ----
+            _cameraMeshes = [];
+            _cameras3d.forEach(function(cam) {
+                var cy = cam.floor * floorHeight + floorHeight / 2;
+                var marker = createCameraMarker(cam, cam.x, cy, cam.z);
+                scene.add(marker);
+                _cameraMeshes.push({ mesh: marker, data: cam });
+            });
+
+            // 侧边栏摄像头列表
+            renderCameraList3d();
+
+            // Raycaster 用于点击检测
+            var raycaster = new THREE.Raycaster();
+            var mouse = new THREE.Vector2();
+            var tooltip = document.getElementById('cameraTooltip3d');
+
+            canvas.addEventListener('click', function(e) {
+                var rect = canvas.getBoundingClientRect();
+                mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                raycaster.setFromCamera(mouse, camera);
+
+                var allParts = [];
+                _cameraMeshes.forEach(function(cm) {
+                    cm.mesh.traverse(function(child) {
+                        if (child.isMesh) {
+                            child.userData._camData = cm.data;
+                            allParts.push(child);
+                        }
+                    });
+                });
+
+                var intersects = raycaster.intersectObjects(allParts);
+                if (intersects.length > 0) {
+                    var camData = intersects[0].object.userData._camData;
+                    if (camData) {
+                        navigateToCameraPage(camData);
+                    }
+                }
+            });
+
+            // 鼠标悬停提示
+            canvas.addEventListener('mousemove', function(e) {
+                var rect = canvas.getBoundingClientRect();
+                mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                raycaster.setFromCamera(mouse, camera);
+
+                var allParts = [];
+                _cameraMeshes.forEach(function(cm) {
+                    cm.mesh.traverse(function(child) {
+                        if (child.isMesh) {
+                            child.userData._camData = cm.data;
+                            allParts.push(child);
+                        }
+                    });
+                });
+
+                var intersects = raycaster.intersectObjects(allParts);
+                if (intersects.length > 0) {
+                    var camData = intersects[0].object.userData._camData;
+                    if (camData) {
+                        tooltip.style.display = 'block';
+                        tooltip.style.left = (e.clientX - rect.left + 15) + 'px';
+                        tooltip.style.top = (e.clientY - rect.top - 10) + 'px';
+                        tooltip.innerHTML = '<strong>' + camData.name + '</strong><br><span style="color:' + (camData.online ? '#3fb950' : '#f85149') + ';">' + (camData.online ? '在线' : '离线') + '</span> · ' + camData.area;
+                        canvas.style.cursor = 'pointer';
+                    }
+                } else {
+                    tooltip.style.display = 'none';
+                    canvas.style.cursor = 'grab';
+                }
+            });
+
+            // 窗口resize
+            window.addEventListener('resize', function() {
+                if (!_building3dRenderer) return;
+                var w2 = container.clientWidth;
+                var h2 = container.clientHeight;
+                camera.aspect = w2 / h2;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w2, h2);
+            });
+
+            // 动画循环
+            function animate() {
+                _building3dAnimId = requestAnimationFrame(animate);
+                controls.update();
+
+                // 摄像头标记呼吸动画
+                var t = Date.now() * 0.003;
+                _cameraMeshes.forEach(function(cm, idx) {
+                    var s = 1 + 0.08 * Math.sin(t + idx);
+                    cm.mesh.scale.set(s, s, s);
+                });
+
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+
+        function addWall(scene, mat, x, y, z, sx, sy, sz) {
+            var geo = new THREE.BoxGeometry(sx, sy, sz);
+            var mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+        }
+
+        function createCameraMarker(cam, x, y, z) {
+            var group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            var color = cam.online ? 0x3fb950 : 0xf85149;
+
+            // 摄像头底座（小球）
+            var baseGeo = new THREE.SphereGeometry(0.3, 16, 16);
+            var baseMat = new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.5 });
+            var baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            group.add(baseMesh);
+
+            // 外发光圈
+            var glowGeo = new THREE.RingGeometry(0.5, 0.8, 32);
+            var glowMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+            var glowMesh = new THREE.Mesh(glowGeo, glowMat);
+            glowMesh.rotation.x = -Math.PI / 2;
+            glowMesh.position.y = -0.1;
+            group.add(glowMesh);
+
+            // 摄像头镜头（小锥体）
+            var lensGeo = new THREE.ConeGeometry(0.15, 0.4, 8);
+            var lensMat = new THREE.MeshStandardMaterial({ color: 0x21262d, metalness: 0.8, roughness: 0.3 });
+            var lensMesh = new THREE.Mesh(lensGeo, lensMat);
+            lensMesh.position.y = 0.35;
+            group.add(lensMesh);
+
+            // 名称标签
+            var labelSprite = makeTextSprite(cam.name, {
+                fontsize: 20,
+                fontColor: cam.online ? '#3fb950' : '#f85149',
+                bgColor: 'rgba(0,0,0,0.6)',
+            });
+            labelSprite.position.y = 1.2;
+            labelSprite.scale.set(2, 1, 1);
+            group.add(labelSprite);
+
+            return group;
+        }
+
+        function addFloorLabel(floor, y) {
+            var names = ['1F', '2F', '3F'];
+            addTextSprite(names[floor], -9, y, 7, 0.6, '#00d2ff');
+        }
+
+        function addTextSprite(text, x, y, z, size, color) {
+            var sprite = makeTextSprite(text, { fontsize: 24, fontColor: color, bgColor: 'rgba(0,0,0,0.5)' });
+            sprite.position.set(x, y, z);
+            sprite.scale.set(size * 2.5, size * 1.2, 1);
+            _building3dScene.add(sprite);
+        }
+
+        function makeTextSprite(text, opts) {
+            var canvas = document.createElement('canvas');
+            var ctx = canvas.getContext('2d');
+            var fontsize = opts.fontsize || 24;
+            var fontColor = opts.fontColor || '#ffffff';
+            var bgColor = opts.bgColor || 'rgba(0,0,0,0)';
+
+            ctx.font = 'bold ' + fontsize + 'px Arial, sans-serif';
+            var metrics = ctx.measureText(text);
+            var textW = metrics.width + 20;
+            var textH = fontsize + 16;
+
+            canvas.width = Math.ceil(textW);
+            canvas.height = Math.ceil(textH);
+
+            // 背景
+            if (bgColor && bgColor !== 'rgba(0,0,0,0)') {
+                ctx.fillStyle = bgColor;
+                ctx.beginPath();
+                ctx.roundRect(0, 0, canvas.width, canvas.height, 4);
+                ctx.fill();
+            }
+
+            // 文字
+            ctx.font = 'bold ' + fontsize + 'px Arial, sans-serif';
+            ctx.fillStyle = fontColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            var texture = new THREE.CanvasTexture(canvas);
+            texture.minFilter = THREE.LinearFilter;
+            var spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+            return new THREE.Sprite(spriteMat);
+        }
+
+        function renderCameraList3d() {
+            var html = '';
+            _cameras3d.forEach(function(cam) {
+                var statusClass = cam.online ? 'success' : 'danger';
+                var statusText = cam.online ? '在线' : '离线';
+                var streamIcon = cam.rtsp ? '<i class="fas fa-link" style="color:#3fb950;margin-left:6px;font-size:10px;" title="已配置视频流"></i>' : '<i class="fas fa-unlink" style="color:#8b949e;margin-left:6px;font-size:10px;" title="未配置视频流"></i>';
+                html += '<div class="alert-item ' + (cam.online ? 'info' : 'warning') + '" style="cursor: pointer; padding: 10px; margin-bottom: 6px;" onclick="navigateToCameraPage(_cameras3d[' + (cam.id - 1) + '])">';
+                html += '<div style="display:flex;justify-content:space-between;align-items:center;">';
+                html += '<span style="font-size:13px;color:#c9d1d9;"><i class="fas fa-video" style="margin-right:6px;color:' + (cam.online ? '#3fb950' : '#f85149') + ';"></i>' + cam.name + streamIcon + '</span>';
+                html += '<span class="tag ' + statusClass + '">' + statusText + '</span>';
+                html += '</div>';
+                html += '<div style="font-size:11px;color:#8b949e;margin-top:3px;">' + cam.area + ' · ' + (cam.floor + 1) + 'F</div>';
+                html += '</div>';
+            });
+            document.getElementById('cameraList3d').innerHTML = html;
+        }
+
+        function navigateToCameraPage(camData) {
+            // 在3D建筑页面右侧面板展示摄像头监控画面
+            var listView = document.getElementById('cameraListView3d');
+            var detailView = document.getElementById('cameraDetailView3d');
+            var videoArea = document.getElementById('cameraVideoArea3d');
+            var detailName = document.getElementById('cameraDetailName3d');
+            var detailInfo = document.getElementById('cameraDetailInfo3d');
+            var alertsArea = document.getElementById('cameraAlerts3d');
+
+            listView.style.display = 'none';
+            detailView.style.display = 'flex';
+
+            // 摄像头名称
+            var statusColor = camData.online ? '#3fb950' : '#f85149';
+            var statusText = camData.online ? '在线' : '离线';
+            detailName.innerHTML = '<i class="fas fa-video" style="color:' + statusColor + ';"></i> ' + camData.name + ' <span style="font-size:12px;color:' + statusColor + ';">' + statusText + '</span>';
+
+            // 视频画面
+            if (camData.rtsp) {
+                // 有视频流URL，尝试播放
+                var streamUrl = camData.rtsp;
+                if (streamUrl.match(/^rtsp:\/\//i)) {
+                    // RTSP流无法直接在浏览器播放，提示使用转码服务
+                    videoArea.innerHTML =
+                        '<div style="text-align:center;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#c9d1d9;">' +
+                        '<i class="fas fa-satellite-dish" style="font-size:32px;color:#58a6ff;margin-bottom:10px;"></i>' +
+                        '<div style="font-size:14px;margin-bottom:6px;">RTSP 视频流</div>' +
+                        '<div style="font-size:12px;color:#8b949e;margin-bottom:4px;word-break:break-all;max-width:280px;">' + streamUrl + '</div>' +
+                        '<div style="font-size:11px;color:#d29922;margin-top:6px;"><i class="fas fa-info-circle"></i> RTSP流需通过WebRTC/HLS转码后播放</div>' +
+                        '<button onclick="startStreamProxy(\'' + camData.id + '\')" style="margin-top:10px;background:#238636;color:#fff;border:none;padding:6px 16px;border-radius:6px;cursor:pointer;font-size:12px;"><i class="fas fa-play"></i> 启动转码播放</button>' +
+                        '</div>';
+                } else {
+                    // HTTP视频流，支持HLS和直接播放
+                    videoArea.innerHTML =
+                        '<video id="streamVideo3d" autoplay playsinline muted controls style="width:100%;min-height:220px;max-height:360px;object-fit:contain;background:#000;border-radius:8px;"></video>' +
+                        '<div id="streamLoading3d" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#8b949e;">' +
+                        '<i class="fas fa-spinner fa-spin" style="font-size:28px;margin-bottom:8px;"></i>' +
+                        '<div style="font-size:12px;">正在连接视频流...</div></div>' +
+                        '<div id="streamError3d" style="display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#f85149;">' +
+                        '<i class="fas fa-exclamation-triangle" style="font-size:24px;margin-bottom:8px;"></i>' +
+                        '<div style="font-size:13px;">视频流连接失败</div>' +
+                        '<div style="font-size:11px;color:#8b949e;margin-top:4px;">请检查地址是否正确</div></div>';
+                    var video = document.getElementById('streamVideo3d');
+                    var loadingEl = document.getElementById('streamLoading3d');
+                    var errorEl = document.getElementById('streamError3d');
+                    // 销毁旧的HLS实例
+                    if (window._hlsInstance) { window._hlsInstance.destroy(); window._hlsInstance = null; }
+                    // 视频播放成功时隐藏loading
+                    video.onplaying = function() {
+                        loadingEl.style.display = 'none';
+                    };
+                    if (streamUrl.match(/\.m3u8(\?|$)/i)) {
+                        // HLS流
+                        if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+                            var hls = new Hls({
+                                enableWorker: true,
+                                lowLatencyMode: true,
+                            });
+                            hls.loadSource(streamUrl);
+                            hls.attachMedia(video);
+                            hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                                video.play().catch(function(){});
+                            });
+                            hls.on(Hls.Events.ERROR, function(event, data) {
+                                console.log('HLS error:', data.type, data.details);
+                                if (data.fatal) {
+                                    loadingEl.style.display = 'none';
+                                    errorEl.style.display = 'block';
+                                    video.style.display = 'none';
+                                    switch(data.type) {
+                                        case Hls.ErrorTypes.NETWORK_ERROR:
+                                            console.log('HLS fatal network error, trying to recover...');
+                                            hls.startLoad();
+                                            break;
+                                        case Hls.ErrorTypes.MEDIA_ERROR:
+                                            console.log('HLS fatal media error, trying to recover...');
+                                            hls.recoverMediaError();
+                                            break;
+                                        default:
+                                            hls.destroy();
+                                            break;
+                                    }
+                                }
+                            });
+                            window._hlsInstance = hls;
+                        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                            // Safari原生HLS
+                            video.src = streamUrl;
+                            video.play().catch(function(){});
+                        } else {
+                            loadingEl.style.display = 'none';
+                            errorEl.style.display = 'block';
+                            errorEl.querySelector('div:last-child').textContent = '浏览器不支持HLS播放';
+                        }
+                    } else {
+                        // 普通MP4/WebM等
+                        video.src = streamUrl;
+                        video.play().catch(function(){});
+                    }
+                }
+            } else if (camData.online) {
+                videoArea.innerHTML =
+                    '<div style="text-align:center;color:#c9d1d9;">' +
+                    '<div style="position:relative;width:100%;height:100%;background:var(--bg-body);display:flex;flex-direction:column;align-items:center;justify-content:center;">' +
+                    '<i class="fas fa-video" style="font-size:36px;color:#3fb950;margin-bottom:12px;animation:pulse 2s infinite;"></i>' +
+                    '<div style="font-size:14px;color:#c9d1d9;">' + camData.name + '</div>' +
+                    '<div style="font-size:12px;color:#8b949e;margin-top:4px;">' + camData.area + ' · ' + (camData.floor + 1) + 'F · 1080P</div>' +
+                    '<div style="margin-top:12px;display:flex;gap:8px;">' +
+                    '<span style="background:rgba(63,185,80,0.2);color:#3fb950;padding:3px 10px;border-radius:12px;font-size:11px;">● 实时</span>' +
+                    '<span style="background:rgba(88,166,255,0.2);color:#58a6ff;padding:3px 10px;border-radius:12px;font-size:11px;">1080P</span>' +
+                    '</div>' +
+                    '<div style="margin-top:10px;font-size:11px;color:#d29922;"><i class="fas fa-plug"></i> 未配置视频流，点击下方添加</div>' +
+                    '</div></div>' +
+                    '<style>@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}</style>';
+            } else {
+                videoArea.innerHTML =
+                    '<div style="text-align:center;color:#8b949e;">' +
+                    '<i class="fas fa-video-slash" style="font-size:36px;margin-bottom:12px;"></i>' +
+                    '<div style="font-size:14px;">设备离线</div>' +
+                    '<div style="font-size:12px;margin-top:4px;">摄像头连接中断</div>' +
+                    '</div>';
+            }
+
+            // 摄像头详情信息 + 视频流配置
+            var streamStatusHtml = camData.rtsp
+                ? '<span style="color:#3fb950;"><i class="fas fa-link"></i> 已配置</span> <button onclick="editCameraStream(' + camData.id + ')" style="background:#21262d;color:#58a6ff;border:1px solid #30363d;padding:1px 8px;border-radius:4px;cursor:pointer;font-size:11px;margin-left:4px;">修改</button>'
+                : '<span style="color:#8b949e;"><i class="fas fa-unlink"></i> 未配置</span> <button onclick="editCameraStream(' + camData.id + ')" style="background:#238636;color:#fff;border:none;padding:1px 8px;border-radius:4px;cursor:pointer;font-size:11px;margin-left:4px;"><i class="fas fa-plus"></i> 添加</button>';
+
+            detailInfo.innerHTML =
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;">' +
+                '<div>区域：<span style="color:#c9d1d9;">' + camData.area + '</span></div>' +
+                '<div>楼层：<span style="color:#c9d1d9;">' + (camData.floor + 1) + 'F</span></div>' +
+                '<div>分辨率：<span style="color:#c9d1d9;">1080P</span></div>' +
+                '<div>状态：<span style="color:' + statusColor + ';">' + statusText + '</span></div>' +
+                '</div>' +
+                '<div style="margin-top:8px;padding-top:8px;border-top:1px solid #30363d;">' +
+                '<div style="font-size:12px;margin-bottom:4px;">视频流地址：' + streamStatusHtml + '</div>' +
+                '<div id="streamUrlDisplay_' + camData.id + '" style="font-size:11px;color:#8b949e;word-break:break-all;">' + (camData.rtsp || '暂无') + '</div>' +
+                '</div>';
+
+            // 最近报警
+            var alerts = getCameraAlerts(camData);
+            if (alerts.length > 0) {
+                var alertsHtml = '';
+                alerts.forEach(function(a) {
+                    var cls = a.level === 'danger' ? 'danger' : (a.level === 'warning' ? 'warning' : 'info');
+                    alertsHtml += '<div class="alert-item ' + cls + '" style="padding:8px;margin-bottom:6px;"><div style="font-size:11px;color:#8b949e;">' + a.time + '</div><div style="font-size:12px;">' + a.message + '</div></div>';
+                });
+                alertsArea.innerHTML = alertsHtml;
+            } else {
+                alertsArea.innerHTML = '<div style="color:#8b949e;font-size:12px;text-align:center;padding:10px;">暂无报警记录</div>';
+            }
+        }
+
+        // 编辑摄像头视频流
+        function editCameraStream(camId) {
+            var cam = _cameras3d.find(function(c) { return c.id === camId; });
+            if (!cam) return;
+            var currentUrl = cam.rtsp || '';
+            var newUrl = prompt('请输入视频流地址（支持 RTSP/HTTP-FLV/HLS）：', currentUrl);
+            if (newUrl === null) return; // 取消
+            cam.rtsp = newUrl.trim();
+            // 刷新详情页
+            navigateToCameraPage(cam);
+            // 刷新列表
+            renderCameraList3d();
+            // 保存到localStorage
+            try {
+                localStorage.setItem('cameras3d_rtsp', JSON.stringify(_cameras3d.map(function(c) { return { id: c.id, rtsp: c.rtsp }; })));
+            } catch(e) {}
+        }
+
+        // 启动流转码播放（RTSP转HLS/WebRTC）
+        function startStreamProxy(camId) {
+            var cam = _cameras3d.find(function(c) { return c.id === camId; });
+            if (!cam || !cam.rtsp) return;
+            alert('提示：RTSP流需要在后端配置转码服务（如FFmpeg → HLS/WebRTC）。\n\n当前后端API：\nPOST /api/stream/' + camId + '/start\nBody: {"source": "' + cam.rtsp + '"}');
+        }
+
+        // 从localStorage恢复视频流配置
+        (function() {
+            try {
+                var saved = localStorage.getItem('cameras3d_rtsp');
+                if (saved) {
+                    var configs = JSON.parse(saved);
+                    configs.forEach(function(cfg) {
+                        var cam = _cameras3d.find(function(c) { return c.id === cfg.id; });
+                        if (cam && cfg.rtsp) cam.rtsp = cfg.rtsp;
+                    });
+                }
+            } catch(e) {}
+        })();
+
+        function backToCameraList3d() {
+            document.getElementById('cameraListView3d').style.display = 'block';
+            document.getElementById('cameraDetailView3d').style.display = 'none';
+        }
+
+        function getCameraAlerts(camData) {
+            // 模拟各摄像头的最近报警记录
+            var alertMap = {
+                '南大门': [
+                    { time: '15:02:10', message: '未授权人员闯入', level: 'danger' },
+                    { time: '14:45:30', message: '人员聚集检测', level: 'warning' },
+                ],
+                '北大门': [
+                    { time: '14:30:25', message: '车辆违停', level: 'warning' },
+                ],
+                '东门岗': [
+                    { time: '15:01:05', message: '权限验证通过 - 员工王五', level: 'info' },
+                ],
+                '1F大厅': [
+                    { time: '14:55:12', message: '可疑徘徊', level: 'warning' },
+                    { time: '14:20:40', message: '遗留物品检测', level: 'warning' },
+                ],
+                '1F走廊': [
+                    { time: '14:10:20', message: '权限验证通过', level: 'info' },
+                ],
+                '2F走廊': [
+                    { time: '13:45:00', message: '攀爬行为检测', level: 'danger' },
+                ],
+                '2F办公区': [
+                    { time: '12:30:15', message: '权限验证通过 - 经理赵六', level: 'info' },
+                ],
+                '3F会议室': [
+                    { time: '11:20:00', message: '非工作时间进入', level: 'warning' },
+                ],
+                '仓库入口': [
+                    { time: '14:50:30', message: '未授权人员接近', level: 'danger' },
+                    { time: '13:15:00', message: '权限验证通过', level: 'info' },
+                ],
+            };
+            return alertMap[camData.name] || [];
+        }
+
+        // 监听页面切换，首次切到3D页面时初始化
+        var _origNavHandlers = [];
+        document.querySelectorAll('.nav-item').forEach(function(item) {
+            item.addEventListener('click', function() {
+                var pageId = this.getAttribute('data-page');
+                if (pageId === 'building3d') {
+                    setTimeout(function() {
+                        initBuilding3d();
+                        // 触发resize以确保画布大小正确
+                        window.dispatchEvent(new Event('resize'));
+                    }, 100);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
